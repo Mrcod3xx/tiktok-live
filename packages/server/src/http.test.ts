@@ -1038,8 +1038,8 @@ describe("static files and client bundle", () => {
       expect(res.headers.get("x-content-type-options")).toBe("nosniff");
       const csp = res.headers.get("content-security-policy") ?? "";
       expect(csp).toContain("default-src 'self'");
-      // Pages only talk to tiklive itself.
-      expect(csp).toContain("connect-src 'self' ws: wss:;");
+      // Pages only talk to tiklive itself and the local desktop bridge.
+      expect(csp).toContain("connect-src 'self' ws: wss: http://127.0.0.1:8787;");
       expect(await res.text()).toBe("<h1>overlay</h1>");
     });
   });

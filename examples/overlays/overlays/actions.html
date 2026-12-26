@@ -91,6 +91,28 @@
         font-size: 20px;
         cursor: pointer;
       }
+      #flash-layer {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: grid;
+        place-items: center;
+        opacity: 0;
+        pointer-events: none;
+        background: #fff;
+        will-change: opacity;
+      }
+      #flash-layer-text {
+        max-width: 80vw;
+        padding: 0 32px;
+        text-align: center;
+        font-size: clamp(32px, 5vw, 76px);
+        font-weight: 900;
+        letter-spacing: 0.04em;
+        line-height: 1.1;
+        text-transform: uppercase;
+        overflow-wrap: anywhere;
+      }
       #debug {
         position: fixed;
         left: 8px;
@@ -108,6 +130,7 @@
   </head>
   <body>
     <div id="stage"></div>
+    <div id="flash-layer" aria-hidden="true"><div id="flash-layer-text"></div></div>
     <div id="debug" hidden></div>
     <script type="module">
       import { TikLive } from "/tiklive.js";
@@ -404,6 +427,117 @@
 
       const STEP_RUNNERS = { sound: playSound, media: showMedia, speak };
 
+      const flashLayer = document.getElementById("flash-layer");
+      const flashLayerText = document.getElementById("flash-layer-text");
+      let flashCtx = null;
+      let flashHoldTimer = null;
+      let flashFadeTimer = null;
+
+      function parseFlashbang(step) {
+        if (step?.kind !== "webhook") return null;
+        try {
+          const url = new URL(String(step.url ?? ""), location.origin);
+          if (url.searchParams.get("type") !== "flashbang") return null;
+          if (url.searchParams.get("target") === "pc") return null;
+          const clamp = (n, lo, hi, def) => (Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def);
+          return {
+            color: url.searchParams.get("color") || "#ffffff",
+            hold: clamp(Number(url.searchParams.get("hold") ?? 1), 0.1, 10, 1),
+            fade: clamp(Number(url.searchParams.get("fade") ?? 2.5), 0.2, 10, 2.5),
+            sound: url.searchParams.get("sound") !== "0",
+            volume: clamp(Number(url.searchParams.get("volume") ?? 0.7), 0, 1, 0.7),
+            text: url.searchParams.get("text") ?? "",
+          };
+        } catch {
+          return null;
+        }
+      }
+
+      function isLightHex(hex) {
+        const clean = String(hex || "").replace("#", "");
+        const full =
+          clean.length === 3
+            ? clean
+                .split("")
+                .map((c) => c + c)
+                .join("")
+            : clean;
+        if (!/^[0-9a-f]{6}$/i.test(full)) return true;
+        return (
+          (parseInt(full.slice(0, 2), 16) * 299 +
+            parseInt(full.slice(2, 4), 16) * 587 +
+            parseInt(full.slice(4, 6), 16) * 114) /
+            1000 >
+          150
+        );
+      }
+
+      function triggerFlashbang(cfg) {
+        if (flashHoldTimer) clearTimeout(flashHoldTimer);
+        if (flashFadeTimer) clearTimeout(flashFadeTimer);
+        const color = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(cfg.color) ? cfg.color : "#ffffff";
+        flashLayer.style.transition = "none";
+        flashLayer.style.background = color;
+        flashLayer.style.opacity = "1";
+        flashLayerText.textContent = cfg.text || "";
+        flashLayerText.style.color = isLightHex(color) ? "#111111" : "#ffffff";
+        flashLayerText.style.transition = "none";
+        flashLayerText.style.opacity = flashLayerText.textContent ? "0.9" : "0";
+        void flashLayer.offsetWidth;
+
+        if (cfg.sound && playable.sound) {
+          const vol = level(cfg.volume);
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx && vol > 0) {
+            if (!flashCtx) flashCtx = new Ctx();
+            if (flashCtx.state === "suspended") flashCtx.resume().catch(() => offerUnlock());
+            if (flashCtx.state === "running") {
+              const now = flashCtx.currentTime;
+              const total = Math.max(0.8, cfg.hold + cfg.fade);
+              const bangDur = 0.45;
+              const buf = flashCtx.createBuffer(1, Math.floor(flashCtx.sampleRate * bangDur), flashCtx.sampleRate);
+              const data = buf.getChannelData(0);
+              for (let i = 0; i < data.length; i++) {
+                data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 2.2);
+              }
+              const noise = flashCtx.createBufferSource();
+              noise.buffer = buf;
+              const lp = flashCtx.createBiquadFilter();
+              lp.type = "lowpass";
+              lp.frequency.setValueAtTime(1800, now);
+              lp.frequency.exponentialRampToValueAtTime(180, now + bangDur);
+              const nGain = flashCtx.createGain();
+              nGain.gain.setValueAtTime(Math.min(1, vol * 0.9), now);
+              nGain.gain.exponentialRampToValueAtTime(0.001, now + bangDur);
+              noise.connect(lp).connect(nGain).connect(flashCtx.destination);
+              noise.start(now);
+
+              const ring = flashCtx.createOscillator();
+              ring.type = "sine";
+              ring.frequency.setValueAtTime(4200, now);
+              const rGain = flashCtx.createGain();
+              rGain.gain.setValueAtTime(0.0001, now);
+              rGain.gain.linearRampToValueAtTime(vol * 0.22, now + 0.04);
+              rGain.gain.setValueAtTime(vol * 0.2, now + Math.min(cfg.hold, total * 0.45));
+              rGain.gain.exponentialRampToValueAtTime(0.0001, now + total);
+              ring.connect(rGain).connect(flashCtx.destination);
+              ring.start(now);
+              ring.stop(now + total + 0.05);
+            }
+          }
+        }
+
+        flashHoldTimer = setTimeout(() => {
+          flashLayer.style.transition = `opacity ${cfg.fade}s cubic-bezier(0.22, 0.61, 0.36, 1)`;
+          flashLayer.style.opacity = "0";
+          flashLayerText.style.transition = `opacity ${Math.max(0.2, cfg.fade * 0.85)}s ease-out`;
+          flashLayerText.style.opacity = "0";
+          flashFadeTimer = setTimeout(() => {
+            flashLayerText.textContent = "";
+          }, cfg.fade * 1000 + 80);
+        }, cfg.hold * 1000);
+      }
+
       // Starts every enabled step together, then waits for the blocking ones, capped at 60 s.
       async function playAction(action) {
         const controller = new AbortController();
@@ -414,7 +548,13 @@
         let timer;
         try {
           for (const step of steps) {
-            if (!step || !playable[step.kind]) continue;
+            if (!step) continue;
+            const fb = parseFlashbang(step);
+            if (fb && playable.media) {
+              triggerFlashbang(fb);
+              continue;
+            }
+            if (!playable[step.kind]) continue;
             if (step.kind === "obsScene") switchScene(step);
             else {
               blocking.push(

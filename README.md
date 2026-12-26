@@ -131,6 +131,19 @@ bun run dev              # builds the client, serves the overlays at http://127.
 `bun run dev` reloads the server when its source changes. `bun run start` runs it without watching.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks, tests and workflow.
 
+## Custom Local Extensions (Windows)
+
+This fork extends upstream `tiklive` with local Windows streamer interactions powered by [bridge/key_bridge.py](bridge/key_bridge.py) (localhost-only, `http://127.0.0.1:8787`, Python standard library — no extra packages needed):
+
+- **Keystroke / Mouse step** (`POST /key`): send keyboard keys, combos (`mode: "combo"` or `"sequence"`), left/right/middle mouse clicks, and relative mouse helicopter spin (`spin` / `spin_left`).
+- **Flashbang step** (`GET`/`POST /flashbang` + [examples/overlays/overlays/flashbang.html](examples/overlays/overlays/flashbang.html)): full-screen flash with synthesized bang + ear-ring sound, FIFO combo queueing, color/timing/caption options, target toggle (`My PC screen`, `OBS only`, or `Both`), and monitor picker.
+- **Freeze input step** (`POST /freeze`, `/unfreeze`): temporarily lock keyboard, mouse, or both with stacking duration (up to 60 s), optional countdown banner, and **`Ctrl + Alt + F12`** emergency unlock.
+- **Close / Kill app step** (`POST /kill`, `GET /processes`): close a chosen running app/game (`.exe` or active window) via Windows `taskkill`, with critical system processes protected.
+- **High-visibility Notifications**: top-right toast stack rendered above open dialogs with live test countdown bars.
+- **`ttwid` Cookie Fallback**: [packages/core/src/TikTokWeb.ts](packages/core/src/TikTokWeb.ts) falls back to `https://www.tiktok.com/live` and `https://www.tiktok.com/explore` when the homepage returns no `ttwid` cookie.
+
+Launch both the server (`127.0.0.1:8080`) and bridge (`127.0.0.1:8787`) together with [Start-TikLive.bat](Start-TikLive.bat) (right-click → **Run as administrator** if interacting with elevated games).
+
 ## License
 
 [MIT](LICENSE). Copyright 2026 Talkabout Design LLC.

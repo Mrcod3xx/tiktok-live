@@ -1,0 +1,321 @@
+<!doctype html>
+<!--
+  Flashbang overlay: full-screen blinding flash + optional CS-style bang/ear-ring sound
+  and "FLASHBANGED BY <viewer>" caption when a Flashbang action fires.
+
+  Add as an OBS Browser Source (1920x1080):
+    http://127.0.0.1:8080/overlays/flashbang.html?username=YOURNAME
+
+  Options:
+    &sound=0     mute the bang + ear-ring sound
+    &text=0      hide the caption text
+    &volume=1    master volume (0 to 1)
+    &debug=1     show connection status
+    &token=…     if the server requires one
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>tiklive flashbang</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      #flash {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        opacity: 0;
+        pointer-events: none;
+        background: #ffffff;
+        will-change: opacity;
+      }
+      #flash-text {
+        max-width: 80vw;
+        padding: 0 32px;
+        text-align: center;
+        font-size: clamp(32px, 5vw, 76px);
+        font-weight: 900;
+        letter-spacing: 0.04em;
+        line-height: 1.1;
+        text-transform: uppercase;
+        overflow-wrap: anywhere;
+      }
+      #unlock {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        padding: 12px 22px;
+        border: 0;
+        border-radius: 999px;
+        background: rgba(16, 16, 22, 0.85);
+        color: #fff;
+        font-size: 18px;
+        cursor: pointer;
+      }
+      #debug {
+        position: fixed;
+        left: 8px;
+        bottom: 8px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        background: rgba(0, 0, 0, 0.6);
+        color: #fff;
+        font: 13px/1.3 ui-monospace, Menlo, monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="flash" aria-hidden="true"><div id="flash-text"></div></div>
+    <div id="debug" hidden></div>
+    <script type="module">
+      import { TikLive } from "/tiklive.js";
+
+      const params = new URLSearchParams(location.search);
+      const numParam = (k, def) =>
+        params.has(k) && Number.isFinite(Number(params.get(k))) ? Number(params.get(k)) : def;
+      const clamp = (n, lo, hi, def) => (Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def);
+      const soundAllowed = params.get("sound") !== "0";
+      const textAllowed = params.get("text") !== "0";
+      const masterVolume = clamp(numParam("volume", 1), 0, 1, 1);
+
+      const flashEl = document.getElementById("flash");
+      const flashText = document.getElementById("flash-text");
+      const debugLine = document.getElementById("debug");
+      debugLine.hidden = params.get("debug") !== "1";
+
+      let audioCtx = null;
+      let unlockOffered = false;
+      let holdTimer = null;
+      let fadeTimer = null;
+      let activeNoise = null;
+      let activeRing = null;
+      let flashPlaying = false;
+      const flashQueue = [];
+      const MAX_FLASH_QUEUE = 20;
+      const FLASH_GAP_MS = 150;
+
+      function isLightColor(hex) {
+        const clean = String(hex || "").replace("#", "");
+        const full =
+          clean.length === 3
+            ? clean
+                .split("")
+                .map((c) => c + c)
+                .join("")
+            : clean;
+        if (!/^[0-9a-f]{6}$/i.test(full)) return true;
+        const r = parseInt(full.slice(0, 2), 16);
+        const g = parseInt(full.slice(2, 4), 16);
+        const b = parseInt(full.slice(4, 6), 16);
+        return (r * 299 + g * 587 + b * 114) / 1000 > 150;
+      }
+
+      function offerUnlock() {
+        if (unlockOffered || window.obsstudio) return;
+        unlockOffered = true;
+        const btn = document.createElement("button");
+        btn.id = "unlock";
+        btn.textContent = "Click to enable flashbang sound";
+        btn.onclick = () => {
+          ensureAudio();
+          btn.remove();
+        };
+        document.body.append(btn);
+      }
+
+      function ensureAudio() {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => offerUnlock());
+        }
+        return audioCtx;
+      }
+
+      function stopSound() {
+        try {
+          activeNoise?.stop();
+        } catch {}
+        try {
+          activeRing?.stop();
+        } catch {}
+        activeNoise = null;
+        activeRing = null;
+      }
+
+      function playFlashbangSound(holdSec, fadeSec, volume) {
+        const vol = clamp(volume * masterVolume, 0, 1, 0.7);
+        if (!soundAllowed || vol <= 0) return;
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        if (ctx.state === "suspended") {
+          offerUnlock();
+          return;
+        }
+        stopSound();
+        const now = ctx.currentTime;
+        const total = Math.max(0.8, holdSec + fadeSec);
+
+        // 1. Short punchy noise burst (the "bang")
+        const bangDur = 0.45;
+        const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * bangDur), ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 2.2);
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buf;
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(1800, now);
+        lp.frequency.exponentialRampToValueAtTime(180, now + bangDur);
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(Math.min(1, vol * 0.9), now);
+        nGain.gain.exponentialRampToValueAtTime(0.001, now + bangDur);
+        noise.connect(lp).connect(nGain).connect(ctx.destination);
+        noise.start(now);
+        activeNoise = noise;
+
+        // 2. High-pitched ear-ring whine (tinnitus)
+        const ring = ctx.createOscillator();
+        ring.type = "sine";
+        ring.frequency.setValueAtTime(4200, now);
+        const rGain = ctx.createGain();
+        rGain.gain.setValueAtTime(0.0001, now);
+        rGain.gain.linearRampToValueAtTime(vol * 0.22, now + 0.04);
+        rGain.gain.setValueAtTime(vol * 0.2, now + Math.min(holdSec, total * 0.45));
+        rGain.gain.exponentialRampToValueAtTime(0.0001, now + total);
+        ring.connect(rGain).connect(ctx.destination);
+        ring.start(now);
+        ring.stop(now + total + 0.05);
+        activeRing = ring;
+      }
+
+      function parseFlashbangStep(step) {
+        if (!step) return null;
+        if (step.kind === "flashbang") return step;
+        if (step.kind !== "webhook") return null;
+        try {
+          const url = new URL(String(step.url ?? ""), location.origin);
+          if (url.searchParams.get("type") !== "flashbang") return null;
+          if (url.searchParams.get("target") === "pc") return null;
+          return {
+            color: url.searchParams.get("color") || "#ffffff",
+            hold: clamp(Number(url.searchParams.get("hold") ?? 1), 0.1, 10, 1),
+            fade: clamp(Number(url.searchParams.get("fade") ?? 2.5), 0.2, 10, 2.5),
+            sound: url.searchParams.get("sound") !== "0",
+            volume: clamp(Number(url.searchParams.get("volume") ?? 0.7), 0, 1, 0.7),
+            text: url.searchParams.get("text") ?? "",
+          };
+        } catch {
+          return null;
+        }
+      }
+
+      function enqueueFlashbang(cfg) {
+        if (flashQueue.length >= MAX_FLASH_QUEUE) return;
+        flashQueue.push(cfg);
+        if (!flashPlaying) pumpFlashQueue();
+      }
+
+      function pumpFlashQueue() {
+        const next = flashQueue.shift();
+        if (!next) {
+          flashPlaying = false;
+          return;
+        }
+        flashPlaying = true;
+        triggerFlashbang(next, () => {
+          setTimeout(pumpFlashQueue, FLASH_GAP_MS);
+        });
+      }
+
+      function triggerFlashbang(cfg, onDone) {
+        if (holdTimer) clearTimeout(holdTimer);
+        if (fadeTimer) clearTimeout(fadeTimer);
+
+        const color = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(cfg.color) ? cfg.color : "#ffffff";
+        const holdSec = clamp(cfg.hold, 0.1, 10, 1);
+        const fadeSec = clamp(cfg.fade, 0.2, 10, 2.5);
+
+        flashEl.style.transition = "none";
+        flashEl.style.background = color;
+        flashEl.style.opacity = "1";
+        flashText.textContent = textAllowed ? cfg.text || "" : "";
+        flashText.style.color = isLightColor(color) ? "#111111" : "#ffffff";
+        flashText.style.opacity = flashText.textContent ? "0.9" : "0";
+        flashText.style.transition = "none";
+
+        // Force reflow so rapid consecutive flashbangs restart instantly at full brightness.
+        void flashEl.offsetWidth;
+
+        if (cfg.sound) playFlashbangSound(holdSec, fadeSec, cfg.volume);
+
+        holdTimer = setTimeout(() => {
+          flashEl.style.transition = `opacity ${fadeSec}s cubic-bezier(0.22, 0.61, 0.36, 1)`;
+          flashEl.style.opacity = "0";
+          flashText.style.transition = `opacity ${Math.max(0.2, fadeSec * 0.85)}s ease-out`;
+          flashText.style.opacity = "0";
+          fadeTimer = setTimeout(() => {
+            flashText.textContent = "";
+            onDone?.();
+          }, fadeSec * 1000 + 80);
+        }, holdSec * 1000);
+      }
+
+      let statusText = "connecting";
+      let count = 0;
+      function updateDebug() {
+        if (!debugLine.hidden) {
+          debugLine.textContent = `${statusText} · flashbangs: ${count}`;
+        }
+      }
+
+      const client = new TikLive({ events: [], actions: true });
+      client.on("open", () => {
+        statusText = "connected";
+        updateDebug();
+      });
+      client.on("close", () => {
+        statusText = "disconnected";
+        updateDebug();
+      });
+      client.on("action", (action) => {
+        const steps = Array.isArray(action?.steps) ? action.steps : [];
+        for (const step of steps) {
+          const cfg = parseFlashbangStep(step);
+          if (!cfg) continue;
+          count++;
+          updateDebug();
+          enqueueFlashbang(cfg);
+        }
+      });
+
+      if (params.get("demo") === "1") {
+        setTimeout(
+          () =>
+            enqueueFlashbang({
+              color: "#ffffff",
+              hold: 0.9,
+              fade: 2.2,
+              sound: soundAllowed,
+              volume: 0.65,
+              text: "FLASHBANGED by Demo!",
+            }),
+          300,
+        );
+      }
+      updateDebug();
+    </script>
+  </body>
+</html>

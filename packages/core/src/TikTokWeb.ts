@@ -70,22 +70,41 @@ export const make = (options: TikTokWebOptions = {}) =>
       ...extra,
     });
 
-    const fetchTtwid = client.get("https://www.tiktok.com/", { headers: headers() }).pipe(
-      Effect.mapError((cause) => requestError(`Failed to load tiktok.com: ${cause.message}`)),
-      Effect.flatMap((res) =>
-        Option.match(Cookies.getValue(res.cookies, "ttwid"), {
-          onNone: () =>
-            Effect.fail(
-              requestError(`TikTok did not issue a ttwid cookie (HTTP ${res.status})`, {
-                status: res.status,
-                rateLimited: res.status === 429,
-              }),
-            ),
-          onSome: (ttwid) => Effect.succeed(ttwid),
-        }),
-      ),
-      Effect.tap((ttwid) => Ref.set(cachedTtwid, Option.some(ttwid))),
-    );
+    const TTWID_URLS = [
+      "https://www.tiktok.com/",
+      "https://www.tiktok.com/live",
+      "https://www.tiktok.com/explore",
+    ] as const;
+
+    const fetchTtwidFrom = (url: string) =>
+      client.get(url, { headers: headers() }).pipe(
+        Effect.mapError((cause) => requestError(`Failed to load tiktok.com: ${cause.message}`)),
+        Effect.flatMap((res) =>
+          Option.match(Cookies.getValue(res.cookies, "ttwid"), {
+            onNone: () =>
+              Effect.fail(
+                requestError(`TikTok did not issue a ttwid cookie (HTTP ${res.status})`, {
+                  status: res.status,
+                  rateLimited: res.status === 429,
+                }),
+              ),
+            onSome: (ttwid) => Effect.succeed(ttwid),
+          }),
+        ),
+      );
+
+    const fetchTtwid = Effect.gen(function* () {
+      let lastError: TikTokRequestError | undefined;
+      for (const url of TTWID_URLS) {
+        const result = yield* Effect.result(fetchTtwidFrom(url));
+        if (result._tag === "Success") {
+          yield* Ref.set(cachedTtwid, Option.some(result.success));
+          return result.success;
+        }
+        lastError = result.failure;
+      }
+      return yield* lastError!;
+    });
 
     const getTtwid = (opts: { readonly refresh?: boolean } = {}) =>
       Effect.flatMap(Ref.get(cachedTtwid), (cached) =>

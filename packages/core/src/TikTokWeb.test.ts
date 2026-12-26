@@ -218,3 +218,21 @@ describe("room lookup", () => {
     }).pipe(Effect.provideService(HttpClient.HttpClient, http.client));
   });
 });
+
+describe("getTtwid", () => {
+  it.effect("falls back to /live when the homepage returns no ttwid cookie", () => {
+    const http = routes({
+      "/": () => new Response("<html>stub</html>", { status: 200 }),
+      "/live": () =>
+        new Response("<html>live</html>", {
+          status: 200,
+          headers: { "Set-Cookie": "ttwid=abc123; Path=/; HttpOnly; Secure" },
+        }),
+    });
+    return Effect.gen(function* () {
+      const web = yield* make();
+      expect(yield* web.getTtwid()).toBe("abc123");
+      expect(http.requested).toEqual(["/", "/live"]);
+    }).pipe(Effect.provideService(HttpClient.HttpClient, http.client));
+  });
+});

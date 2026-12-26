@@ -776,6 +776,223 @@
           grid-template-columns: minmax(0, 1fr);
         }
       }
+
+      /* Keystroke step editor */
+      .key-chips {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        min-height: 38px;
+        padding: 6px 10px;
+        background: var(--field);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-sm);
+      }
+      .key-chips[aria-invalid="true"] {
+        border-color: var(--danger);
+      }
+      .key-empty {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .key-sep {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 600;
+        user-select: none;
+      }
+      .key-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 26px;
+        padding: 0 4px 0 9px;
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        border-bottom-width: 2px;
+        border-radius: 6px;
+        color: var(--text);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        font-weight: 600;
+      }
+      .key-chip button {
+        display: inline-grid;
+        place-items: center;
+        width: 18px;
+        height: 18px;
+        padding: 0;
+        border: 0;
+        border-radius: 4px;
+        background: none;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1;
+        cursor: pointer;
+      }
+      .key-chip button:hover {
+        background: var(--hover);
+        color: var(--danger);
+      }
+      .key-add-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .key-add-row .input {
+        width: 150px;
+        flex: 1 1 130px;
+      }
+      .key-quick-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .key-quick-row .hint {
+        margin: 0 2px 0 0;
+        font-size: 12px;
+      }
+      .flash-swatches {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .flash-swatch {
+        width: 26px;
+        height: 26px;
+        padding: 0;
+        border: 2px solid var(--line-strong);
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .flash-swatch[aria-pressed="true"] {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 2px var(--accent-soft);
+      }
+      #flash-preview {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        display: grid;
+        place-items: center;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        width: 100vw;
+        height: 100vh;
+        max-width: none;
+        max-height: none;
+        opacity: 0;
+        pointer-events: none;
+        background: #fff;
+        font-size: clamp(28px, 4.5vw, 64px);
+        font-weight: 900;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        text-align: center;
+      }
+      .key-record.recording {
+        border-color: var(--danger);
+        background: rgba(239, 68, 68, 0.14);
+        color: var(--danger);
+        animation: key-pulse 1s ease-in-out infinite;
+      }
+      @keyframes key-pulse {
+        50% {
+          opacity: 0.65;
+        }
+      }
+
+      /* High-visibility notification stack (renders above modal dialogs too) */
+      .notif-stack {
+        position: fixed;
+        inset: 18px 18px auto auto;
+        z-index: 9999;
+        display: grid;
+        gap: 10px;
+        width: min(360px, calc(100vw - 32px));
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        overflow: visible;
+        pointer-events: none;
+      }
+      .notif-stack:empty {
+        display: none;
+      }
+      .notif {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 10px;
+        padding: 12px 14px;
+        overflow: hidden;
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid var(--line-strong);
+        border-left: 4px solid var(--accent);
+        border-radius: var(--radius-sm);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+        pointer-events: auto;
+        animation: notif-in 0.16s ease-out;
+      }
+      .notif.success {
+        border-left-color: #22c55e;
+      }
+      .notif.error {
+        border-left-color: var(--danger);
+      }
+      .notif.countdown {
+        border-left-color: #f59e0b;
+      }
+      .notif-title {
+        font-size: 13.5px;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+      .notif-body {
+        grid-column: 1;
+        color: var(--muted);
+        font-size: 12.5px;
+        line-height: 1.35;
+      }
+      .notif-close {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        align-self: start;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border: 0;
+        border-radius: 6px;
+        background: none;
+        color: var(--muted);
+        font-size: 16px;
+        line-height: 1;
+        cursor: pointer;
+      }
+      .notif-close:hover {
+        background: var(--hover);
+        color: var(--text);
+      }
+      .notif-bar {
+        position: absolute;
+        inset: auto 0 0 0;
+        height: 3px;
+        background: #f59e0b;
+        transform-origin: left center;
+      }
+      @keyframes notif-in {
+        from {
+          opacity: 0;
+          transform: translateY(-6px) scale(0.98);
+        }
+      }
     </style>
   </head>
   <body>
@@ -911,6 +1128,10 @@
               <button type="button" class="btn btn-small" data-add="media">Show image or video</button>
               <button type="button" class="btn btn-small" data-add="speak">Say something</button>
               <button type="button" class="btn btn-small" data-add="obsScene">Switch OBS scene</button>
+              <button type="button" class="btn btn-small" data-add="flashbang">Flashbang</button>
+              <button type="button" class="btn btn-small" data-add="keystroke">Keystroke / Mouse</button>
+              <button type="button" class="btn btn-small" data-add="freeze">Freeze input</button>
+              <button type="button" class="btn btn-small" data-add="kill">Close / Kill app</button>
               <button type="button" class="btn btn-small" data-add="webhook">Webhook</button>
             </div>
           </section>
@@ -965,6 +1186,15 @@
       </form>
     </dialog>
 
+    <div
+      id="notif-stack"
+      class="notif-stack"
+      popover="manual"
+      aria-live="polite"
+      aria-label="Notifications"
+    ></div>
+    <div id="flash-preview" popover="manual" aria-hidden="true"></div>
+
     <script type="module">
       import { TikLive } from "/tiklive.js";
       import {
@@ -975,10 +1205,114 @@
         mountShell,
         onUsernameChange,
         safeUrl,
-        toast,
+        toast as shellToast,
         token,
         withToken,
       } from "/app/shell.js";
+
+      // ---- high-visibility notifications ----
+
+      const notifStack = document.getElementById("notif-stack");
+
+      function syncNotifLayer() {
+        const dialog = document.getElementById("editor");
+        const hasPopover = typeof notifStack.showPopover === "function";
+        if (hasPopover) {
+          if (notifStack.children.length > 0) {
+            if (!notifStack.matches(":popover-open")) {
+              try {
+                notifStack.showPopover();
+              } catch {}
+            } else if (dialog?.open) {
+              // Re-open popover so it stays above the modal dialog in the top layer.
+              try {
+                notifStack.hidePopover();
+                notifStack.showPopover();
+              } catch {}
+            }
+          } else if (notifStack.matches(":popover-open")) {
+            try {
+              notifStack.hidePopover();
+            } catch {}
+          }
+          return;
+        }
+        const host = dialog?.open ? dialog : document.body;
+        if (notifStack.parentElement !== host) host.append(notifStack);
+      }
+
+      function notify(title, { detail = "", kind = "info", duration = 4500 } = {}) {
+        const closeBtn = el("button", { type: "button", class: "notif-close", "aria-label": "Dismiss" }, "×");
+        const titleNode = el("div", { class: "notif-title" }, title);
+        const bodyNode = el("div", { class: "notif-body", hidden: !detail }, detail);
+        const bar = el("div", { class: "notif-bar", hidden: true });
+        const card = el(
+          "div",
+          { class: `notif ${kind}`, role: kind === "error" ? "alert" : "status" },
+          titleNode,
+          bodyNode,
+          closeBtn,
+          bar,
+        );
+        let dismissTimer = null;
+        let countdownTimer = null;
+        const remove = () => {
+          if (dismissTimer) clearTimeout(dismissTimer);
+          if (countdownTimer) clearInterval(countdownTimer);
+          card.remove();
+          syncNotifLayer();
+        };
+        closeBtn.onclick = remove;
+        notifStack.prepend(card);
+        while (notifStack.children.length > 5) notifStack.lastElementChild.remove();
+        syncNotifLayer();
+
+        const apiObj = {
+          card,
+          update(newTitle, newDetail = "", newKind = null) {
+            titleNode.textContent = newTitle;
+            bodyNode.textContent = newDetail;
+            bodyNode.hidden = !newDetail;
+            if (newKind) card.className = `notif ${newKind}`;
+          },
+          startCountdown(seconds, onTick, onDone) {
+            const totalMs = Math.max(0, seconds * 1000);
+            const endAt = Date.now() + totalMs;
+            bar.hidden = false;
+            bar.style.transition = "none";
+            bar.style.transform = "scaleX(1)";
+            requestAnimationFrame(() => {
+              bar.style.transition = `transform ${totalMs}ms linear`;
+              bar.style.transform = "scaleX(0)";
+            });
+            onTick?.(Math.ceil(seconds));
+            if (countdownTimer) clearInterval(countdownTimer);
+            countdownTimer = setInterval(() => {
+              const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+              if (Date.now() >= endAt) {
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+                bar.hidden = true;
+                onDone?.();
+              } else {
+                onTick?.(left);
+              }
+            }, 200);
+          },
+          autoDismiss(ms) {
+            if (dismissTimer) clearTimeout(dismissTimer);
+            if (ms > 0) dismissTimer = setTimeout(remove, ms);
+          },
+          close: remove,
+        };
+        if (duration > 0) apiObj.autoDismiss(duration);
+        return apiObj;
+      }
+
+      function toast(message, { error = false, detail = "", duration = 4000 } = {}) {
+        void shellToast;
+        return notify(message, { detail, kind: error ? "error" : "success", duration });
+      }
 
       const $ = (id) => document.getElementById(id);
       const MAX_STEPS = 10;
@@ -1091,8 +1425,490 @@
         media: "Show image or video",
         speak: "Say something",
         obsScene: "Switch OBS scene",
+        flashbang: "Flashbang overlay",
+        keystroke: "Keystroke / Mouse",
+        freeze: "Freeze input (lock PC)",
+        kill: "Close / Kill app (taskkill)",
         webhook: "Webhook",
       };
+      const FREEZE_BRIDGE_URL = "http://127.0.0.1:8787/freeze";
+
+      function parseFreezeStep(s) {
+        if (s?.kind === "freeze") {
+          return {
+            mode: s.mode === "keyboard" || s.mode === "mouse" ? s.mode : "both",
+            duration: s.duration ?? 3,
+            banner: s.banner !== false,
+            testDelay: s.testDelay ?? 5,
+            delay: s.delay ?? 0,
+          };
+        }
+        if (s?.kind !== "webhook" || !/^http:\/\/127\.0\.0\.1:8787\/freeze(\?|$)/i.test(s.url ?? "")) {
+          return null;
+        }
+        try {
+          const data = JSON.parse(s.body ?? "");
+          if (!data || typeof data !== "object") return null;
+          const m = String(data.mode || "both").toLowerCase();
+          return {
+            mode: m === "keyboard" || m === "mouse" ? m : "both",
+            duration: Number.isFinite(Number(data.duration)) ? Number(data.duration) : 3,
+            banner: data.banner !== false,
+            testDelay: Number.isFinite(Number(data.testDelay)) ? Number(data.testDelay) : 0,
+            delay: Number.isFinite(Number(data.delay)) ? Number(data.delay) : 0,
+          };
+        } catch {
+          return null;
+        }
+      }
+
+      function freezeToWebhook(s) {
+        const mode = s.mode === "keyboard" || s.mode === "mouse" ? s.mode : "both";
+        const payload = {
+          mode,
+          duration: s.duration ?? 3,
+          banner: s.banner !== false,
+        };
+        if (s.testDelay && s.testDelay > 0) payload.testDelay = s.testDelay;
+        if (s.delay && s.delay > 0) payload.delay = s.delay;
+        payload.viewer = "{nickname}";
+        payload.gift = "{giftName}";
+        return {
+          kind: "webhook",
+          url: FREEZE_BRIDGE_URL,
+          method: "POST",
+          body: JSON.stringify(payload),
+        };
+      }
+      const KILL_BRIDGE_URL = "http://127.0.0.1:8787/kill";
+      const PROCESSES_URL = "http://127.0.0.1:8787/processes";
+      const KILL_PRESETS = [
+        ["BloodStrike.exe", "Blood Strike"],
+        ["L9ASIA.exe", "LORDNINE"],
+        ["FortniteClient-Win64-Shipping.exe", "Fortnite"],
+        ["notepad.exe", "Notepad"],
+      ];
+
+      function parseKillStep(s) {
+        if (s?.kind === "kill") {
+          return {
+            targetMode: s.targetMode === "foreground" ? "foreground" : "process",
+            target: s.target || "BloodStrike.exe",
+            force: s.force !== false,
+            testDelay: s.testDelay ?? 5,
+            delay: s.delay ?? 0,
+          };
+        }
+        if (s?.kind !== "webhook" || !/^http:\/\/127\.0\.0\.1:8787\/kill(\?|$)/i.test(s.url ?? "")) {
+          return null;
+        }
+        try {
+          const data = JSON.parse(s.body ?? "");
+          if (!data || typeof data !== "object") return null;
+          const rawTarget = String(data.target || data.process || "").trim();
+          const isFg = rawTarget.toLowerCase() === "foreground" || rawTarget.toLowerCase() === "active";
+          return {
+            targetMode: isFg ? "foreground" : "process",
+            target: isFg ? "" : rawTarget,
+            force: data.force !== false,
+            testDelay: Number.isFinite(Number(data.testDelay)) ? Number(data.testDelay) : 0,
+            delay: Number.isFinite(Number(data.delay)) ? Number(data.delay) : 0,
+          };
+        } catch {
+          return null;
+        }
+      }
+
+      function killToWebhook(s) {
+        const target = s.targetMode === "foreground" ? "foreground" : (s.target ?? "").trim();
+        const payload = {
+          target,
+          force: s.force !== false,
+        };
+        if (s.testDelay && s.testDelay > 0) payload.testDelay = s.testDelay;
+        if (s.delay && s.delay > 0) payload.delay = s.delay;
+        payload.viewer = "{nickname}";
+        payload.gift = "{giftName}";
+        return {
+          kind: "webhook",
+          url: KILL_BRIDGE_URL,
+          method: "POST",
+          body: JSON.stringify(payload),
+        };
+      }
+      const FLASH_COLORS = [
+        ["#ffffff", "White"],
+        ["#000000", "Blackout"],
+        ["#ff2222", "Red"],
+        ["#00e5ff", "Cyan"],
+        ["#ffe600", "Yellow"],
+      ];
+
+      function parseFlashbangStep(s) {
+        if (s?.kind === "flashbang") {
+          return {
+            target: s.target === "obs" || s.target === "both" ? s.target : "pc",
+            screen: s.screen || "all",
+            color: s.color || "#ffffff",
+            hold: s.hold ?? 1,
+            fade: s.fade ?? 2.5,
+            sound: s.sound !== false,
+            volume: s.volume ?? 0.7,
+            text: s.text ?? "",
+          };
+        }
+        if (s?.kind !== "webhook") return null;
+        try {
+          const url = new URL(String(s.url ?? ""), location.origin);
+          const isBridge = /^http:\/\/127\.0\.0\.1:8787\/flashbang$/i.test(`${url.origin}${url.pathname}`);
+          if (!isBridge && url.searchParams.get("type") !== "flashbang") return null;
+          const rawTarget = url.searchParams.get("target");
+          const target =
+            rawTarget === "obs" || rawTarget === "both" || rawTarget === "pc"
+              ? rawTarget
+              : isBridge
+                ? "pc"
+                : "obs";
+          return {
+            target,
+            screen: url.searchParams.get("screen") || "all",
+            color: url.searchParams.get("color") || "#ffffff",
+            hold: Number.isFinite(Number(url.searchParams.get("hold")))
+              ? Number(url.searchParams.get("hold"))
+              : 1,
+            fade: Number.isFinite(Number(url.searchParams.get("fade")))
+              ? Number(url.searchParams.get("fade"))
+              : 2.5,
+            sound: url.searchParams.get("sound") !== "0",
+            volume: Number.isFinite(Number(url.searchParams.get("volume")))
+              ? Number(url.searchParams.get("volume"))
+              : 0.7,
+            text: url.searchParams.get("text") ?? "",
+          };
+        } catch {
+          return null;
+        }
+      }
+
+      function flashbangToWebhook(s) {
+        const target = s.target === "obs" || s.target === "both" ? s.target : "pc";
+        const params = new URLSearchParams();
+        params.set("type", "flashbang");
+        params.set("target", target);
+        if (target !== "obs") params.set("screen", s.screen || "all");
+        params.set("color", s.color || "#ffffff");
+        params.set("hold", String(s.hold ?? 1));
+        params.set("fade", String(s.fade ?? 2.5));
+        params.set("sound", s.sound === false ? "0" : "1");
+        params.set("volume", String(s.volume ?? 0.7));
+        const text = (s.text ?? "").trim();
+        if (text) params.set("text", text);
+        // Keep {placeholders} unescaped so tiklive's server fills and percent-encodes them per event.
+        const query = params
+          .toString()
+          .replace(/%7B(\w+)%7D/gi, "{$1}");
+        const base =
+          target === "obs" ? `${location.origin}/api/health` : "http://127.0.0.1:8787/flashbang";
+        return {
+          kind: "webhook",
+          url: `${base}?${query}`,
+          method: "GET",
+        };
+      }
+
+      let flashPreviewCtx = null;
+      let flashPreviewHold = null;
+      let flashPreviewFade = null;
+      function previewFlashbang(step) {
+        const layer = $("flash-preview");
+        if (flashPreviewHold) clearTimeout(flashPreviewHold);
+        if (flashPreviewFade) clearTimeout(flashPreviewFade);
+        const color = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(step.color) ? step.color : "#ffffff";
+        const hold = Math.min(3, Math.max(0.1, Number(step.hold ?? 1)));
+        const fade = Math.min(4, Math.max(0.2, Number(step.fade ?? 2.5)));
+        const clean = color.replace("#", "");
+        const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
+        const light =
+          (parseInt(full.slice(0, 2), 16) * 299 +
+            parseInt(full.slice(2, 4), 16) * 587 +
+            parseInt(full.slice(4, 6), 16) * 114) /
+            1000 >
+          150;
+        const label = (step.text ?? "").replace(/\{(\w+)\}/g, (m, name) => SAMPLE[name] ?? m);
+        layer.style.transition = "none";
+        layer.style.background = color;
+        layer.style.color = light ? "#111111" : "#ffffff";
+        layer.textContent = label;
+        layer.style.opacity = "1";
+        if (typeof layer.showPopover === "function") {
+          try {
+            if (!layer.matches(":popover-open")) layer.showPopover();
+          } catch {}
+        }
+        void layer.offsetWidth;
+        if (step.sound !== false) {
+          const vol = Math.min(1, Math.max(0, Number(step.volume ?? 0.7)));
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx && vol > 0) {
+            if (!flashPreviewCtx) flashPreviewCtx = new Ctx();
+            if (flashPreviewCtx.state === "suspended") flashPreviewCtx.resume().catch(() => {});
+            const now = flashPreviewCtx.currentTime;
+            const total = Math.max(0.8, hold + fade);
+            const buf = flashPreviewCtx.createBuffer(
+              1,
+              Math.floor(flashPreviewCtx.sampleRate * 0.4),
+              flashPreviewCtx.sampleRate,
+            );
+            const d = buf.getChannelData(0);
+            for (let idx = 0; idx < d.length; idx++) {
+              d[idx] = (Math.random() * 2 - 1) * Math.pow(1 - idx / d.length, 2.2);
+            }
+            const noise = flashPreviewCtx.createBufferSource();
+            noise.buffer = buf;
+            const nGain = flashPreviewCtx.createGain();
+            nGain.gain.setValueAtTime(vol * 0.7, now);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+            noise.connect(nGain).connect(flashPreviewCtx.destination);
+            noise.start(now);
+
+            const ring = flashPreviewCtx.createOscillator();
+            ring.frequency.setValueAtTime(4200, now);
+            const rGain = flashPreviewCtx.createGain();
+            rGain.gain.setValueAtTime(0.0001, now);
+            rGain.gain.linearRampToValueAtTime(vol * 0.16, now + 0.04);
+            rGain.gain.exponentialRampToValueAtTime(0.0001, now + total);
+            ring.connect(rGain).connect(flashPreviewCtx.destination);
+            ring.start(now);
+            ring.stop(now + total + 0.05);
+          }
+        }
+        flashPreviewHold = setTimeout(() => {
+          layer.style.transition = `opacity ${fade}s cubic-bezier(0.22, 0.61, 0.36, 1)`;
+          layer.style.opacity = "0";
+          flashPreviewFade = setTimeout(() => {
+            layer.textContent = "";
+            if (typeof layer.hidePopover === "function" && layer.matches(":popover-open")) {
+              try {
+                layer.hidePopover();
+              } catch {}
+            }
+          }, fade * 1000 + 80);
+        }, hold * 1000);
+      }
+      const KEY_BRIDGE_URL = "http://127.0.0.1:8787/key";
+      const VALID_KEYS = new Set([
+        ..."abcdefghijklmnopqrstuvwxyz".split(""),
+        ..."0123456789".split(""),
+        "space", "enter", "return", "tab", "esc", "escape", "backspace",
+        "shift", "lshift", "rshift", "ctrl", "control", "lctrl", "rctrl",
+        "alt", "lalt", "ralt", "win", "meta", "super", "capslock",
+        "up", "down", "left", "right", "insert", "delete", "home", "end",
+        "pageup", "pagedown",
+        ...Array.from({ length: 12 }, (_, i) => `f${i + 1}`),
+        "-", "minus", "=", "+", "plus", "[", "bracketleft", "]", "bracketright",
+        ";", "semicolon", "'", "quote", ",", "comma", ".", "period",
+        "/", "slash", "\\", "backslash", "`", "backquote",
+        "lclick", "rclick", "mclick", "spin", "spin_left",
+      ]);
+      const KEY_ALIASES = {
+        return: "enter",
+        escape: "esc",
+        control: "ctrl",
+        lctrl: "ctrl",
+        rctrl: "ctrl",
+        lshift: "shift",
+        rshift: "shift",
+        lalt: "alt",
+        ralt: "alt",
+        meta: "win",
+        super: "win",
+        plus: "+",
+        minus: "-",
+        bracketleft: "[",
+        bracketright: "]",
+        semicolon: ";",
+        quote: "'",
+        comma: ",",
+        period: ".",
+        slash: "/",
+        backslash: "\\",
+        backquote: "`",
+        leftclick: "lclick",
+        mouseleft: "lclick",
+        lmouse: "lclick",
+        lmb: "lclick",
+        rightclick: "rclick",
+        mouseright: "rclick",
+        rmouse: "rclick",
+        rmb: "rclick",
+        middleclick: "mclick",
+        mousemiddle: "mclick",
+        mmouse: "mclick",
+        mmb: "mclick",
+        helicopter: "spin",
+        helicopterspin: "spin",
+        spinright: "spin",
+        spinleft: "spin_left",
+      };
+      const KEY_DISPLAY = {
+        ctrl: "Ctrl",
+        shift: "Shift",
+        alt: "Alt",
+        win: "Win",
+        space: "Space",
+        enter: "Enter",
+        tab: "Tab",
+        esc: "Esc",
+        backspace: "Backspace",
+        capslock: "CapsLock",
+        up: "↑",
+        down: "↓",
+        left: "←",
+        right: "→",
+        insert: "Ins",
+        delete: "Del",
+        home: "Home",
+        end: "End",
+        pageup: "PgUp",
+        pagedown: "PgDn",
+        lclick: "Left Click",
+        rclick: "Right Click",
+        mclick: "Middle Click",
+        spin: "Helicopter Spin",
+        spin_left: "Helicopter Spin (Left)",
+      };
+
+      function normalizeKeyName(raw) {
+        if (raw === " ") return "space";
+        const s = String(raw ?? "").trim().toLowerCase();
+        if (!s) return "";
+        if (s === "arrowup") return "up";
+        if (s === "arrowdown") return "down";
+        if (s === "arrowleft") return "left";
+        if (s === "arrowright") return "right";
+        if (s === " ") return "space";
+        return KEY_ALIASES[s] ?? s;
+      }
+
+      function keyFromEvent(e) {
+        if (e.code?.startsWith("Key") && e.code.length === 4) return e.code[3].toLowerCase();
+        if (e.code?.startsWith("Digit") && e.code.length === 6) return e.code[5];
+        if (e.code === "BracketLeft") return "[";
+        if (e.code === "BracketRight") return "]";
+        if (e.code === "Minus") return "-";
+        if (e.code === "Equal") return "=";
+        if (e.code === "Semicolon") return ";";
+        if (e.code === "Quote") return "'";
+        if (e.code === "Comma") return ",";
+        if (e.code === "Period") return ".";
+        if (e.code === "Slash") return "/";
+        if (e.code === "Backslash") return "\\";
+        if (e.code === "Backquote") return "`";
+        return normalizeKeyName(e.key);
+      }
+
+      function formatKey(k) {
+        const n = normalizeKeyName(k);
+        if (KEY_DISPLAY[n]) return KEY_DISPLAY[n];
+        if (/^f\d+$/.test(n)) return n.toUpperCase();
+        if (n.length === 1) return n.toUpperCase();
+        return n;
+      }
+
+      function formatKeyCombo(keys, mode = "combo") {
+        const sep = mode === "sequence" ? " → " : " + ";
+        return (keys ?? []).map(formatKey).join(sep);
+      }
+
+      function parseKeystrokeStep(s) {
+        if (s?.kind === "keystroke") {
+          return {
+            keys: Array.isArray(s.keys) ? s.keys.map(normalizeKeyName).filter(Boolean) : [],
+            hold: s.hold ?? 0.15,
+            count: s.count ?? 1,
+            gap: s.gap ?? 0.08,
+            mode: s.mode === "sequence" ? "sequence" : "combo",
+            testDelay: s.testDelay ?? 5,
+            delay: s.delay ?? 0,
+            spinDuration: s.spinDuration ?? 1.5,
+            spinSpeed: s.spinSpeed ?? 35,
+            spinDir: s.spinDir === "left" ? "left" : "right",
+          };
+        }
+        if (s?.kind !== "webhook" || !/^http:\/\/127\.0\.0\.1:8787\/key(\?|$)/i.test(s.url ?? "")) {
+          return null;
+        }
+        try {
+          const data = JSON.parse(s.body ?? "");
+          if (!data || typeof data !== "object") return null;
+          let keys = [];
+          if (Array.isArray(data.keys)) keys = data.keys.map(normalizeKeyName).filter(Boolean);
+          else if (typeof data.key === "string") {
+            keys = data.key.split("+").map(normalizeKeyName).filter(Boolean);
+          } else return null;
+          const rawSpeed = Number(data.spinSpeed);
+          const spinDir =
+            data.spinDir === "left" || (Number.isFinite(rawSpeed) && rawSpeed < 0) ? "left" : "right";
+          return {
+            keys,
+            hold: Number.isFinite(Number(data.hold)) ? Number(data.hold) : 0.15,
+            count: Number.isFinite(Number(data.count)) ? Number(data.count) : 1,
+            gap: Number.isFinite(Number(data.gap)) ? Number(data.gap) : 0.08,
+            mode: data.mode === "sequence" || data.mode === "seq" ? "sequence" : "combo",
+            testDelay: Number.isFinite(Number(data.testDelay)) ? Number(data.testDelay) : 0,
+            delay: Number.isFinite(Number(data.delay)) ? Number(data.delay) : 0,
+            spinDuration: Number.isFinite(Number(data.spinDuration)) ? Number(data.spinDuration) : 1.5,
+            spinSpeed: Number.isFinite(rawSpeed) && rawSpeed !== 0 ? Math.abs(rawSpeed) : 35,
+            spinDir,
+          };
+        } catch {
+          return null;
+        }
+      }
+
+      function hydrateStep(s) {
+        const fb = parseFlashbangStep(s);
+        if (fb) return { kind: "flashbang", ...fb };
+        const fr = parseFreezeStep(s);
+        if (fr) return { kind: "freeze", ...fr };
+        const kl = parseKillStep(s);
+        if (kl) return { kind: "kill", ...kl };
+        const k = parseKeystrokeStep(s);
+        return k ? { kind: "keystroke", ...k } : structuredClone(s);
+      }
+
+      function keystrokeHasSpin(keys) {
+        return (keys ?? []).some((k) => {
+          const n = normalizeKeyName(k);
+          return n === "spin" || n === "spin_left";
+        });
+      }
+
+      function keystrokeToWebhook(s) {
+        const keys = s.keys.map(normalizeKeyName).filter(Boolean);
+        const payload = {
+          keys,
+          hold: s.hold ?? 0.15,
+          count: s.count ?? 1,
+          mode: s.mode === "sequence" ? "sequence" : "combo",
+        };
+        if (s.gap && s.gap !== 0.08) payload.gap = s.gap;
+        if (s.testDelay && s.testDelay > 0) payload.testDelay = s.testDelay;
+        if (s.delay && s.delay > 0) payload.delay = s.delay;
+        if (keystrokeHasSpin(keys)) {
+          payload.spinDuration = s.spinDuration ?? 1.5;
+          payload.spinSpeed = Math.abs(s.spinSpeed ?? 35);
+          if (s.spinDir === "left") payload.spinDir = "left";
+        }
+        payload.viewer = "{nickname}";
+        payload.gift = "{giftName}";
+        return {
+          kind: "webhook",
+          url: KEY_BRIDGE_URL,
+          method: "POST",
+          body: JSON.stringify(payload),
+        };
+      }
       const KIND_LABEL = { image: "Image", video: "Video", audio: "Sound" };
       const NEEDS = { audio: "a sound", image: "an image", video: "a video" };
       const SUGGESTIONS = ["airhorn", "applause", "bruh", "drumroll", "wow", "sad trombone"];
@@ -1161,6 +1977,40 @@
       }
 
       function stepText(s) {
+        const fb = parseFlashbangStep(s);
+        if (fb) {
+          const total = Math.round(((fb.hold ?? 1) + (fb.fade ?? 2.5)) * 10) / 10;
+          const mon =
+            fb.screen === "primary"
+              ? " Primary"
+              : /^\d+$/.test(fb.screen || "")
+                ? ` M${fb.screen}`
+                : "";
+          const where =
+            fb.target === "obs"
+              ? "OBS"
+              : fb.target === "both"
+                ? `PC${mon} + OBS`
+                : `My PC${mon}`;
+          return `Flashbang ${where} (${total}s)`;
+        }
+        const fr = parseFreezeStep(s);
+        if (fr) {
+          const what =
+            fr.mode === "keyboard" ? "keyboard" : fr.mode === "mouse" ? "mouse" : "input";
+          return `Freeze ${what} (${fr.duration}s)`;
+        }
+        const kl = parseKillStep(s);
+        if (kl) {
+          const who = kl.targetMode === "foreground" ? "Active window" : kl.target || "app";
+          return `${kl.force ? "Kill" : "Close"} “${who}”`;
+        }
+        const k = parseKeystrokeStep(s);
+        if (k) {
+          const label = formatKeyCombo(k.keys, k.mode);
+          const times = k.count > 1 ? ` ×${k.count}` : "";
+          return label ? `Key “${label}”${times}` : "Keystroke";
+        }
         switch (s.kind) {
           case "sound":
             return "Sound";
@@ -1244,7 +2094,93 @@
             method: "POST",
             json: { username },
           });
-          toast("Sent to the player");
+          const freezeSteps = (rule.steps ?? []).map(parseFreezeStep).filter(Boolean);
+          if (freezeSteps.length > 0) {
+            const delay = Math.max(...freezeSteps.map((k) => k.testDelay || k.delay || 0));
+            const labels = freezeSteps
+              .map((k) => (k.mode === "keyboard" ? "keyboard" : k.mode === "mouse" ? "mouse" : "keyboard + mouse"))
+              .join(", ");
+            const dur = Math.max(...freezeSteps.map((k) => k.duration || 3));
+            if (delay > 0) {
+              const n = notify(`Testing “${rule.name}”`, {
+                detail: `Freezing ${labels} for ${dur}s in ${Math.ceil(delay)}s...`,
+                kind: "countdown",
+                duration: 0,
+              });
+              n.startCountdown(
+                delay,
+                (left) =>
+                  n.update(
+                    `Testing “${rule.name}”`,
+                    `Freezing ${labels} for ${dur}s in ${left}s...`,
+                    "countdown",
+                  ),
+                () => {
+                  n.update(`Frozen ${labels}!`, `Auto-unlocks in ${dur}s (Ctrl+Alt+F12 to cancel)`, "success");
+                  n.autoDismiss(Math.max(3500, dur * 1000));
+                },
+              );
+              return;
+            }
+            notify(`Frozen ${labels}!`, { detail: `For ${dur}s (Ctrl+Alt+F12 to cancel)`, kind: "success" });
+            return;
+          }
+          const killSteps = (rule.steps ?? []).map(parseKillStep).filter(Boolean);
+          if (killSteps.length > 0) {
+            const delay = Math.max(...killSteps.map((k) => k.testDelay || k.delay || 0));
+            const labels = killSteps
+              .map((k) => (k.targetMode === "foreground" ? "Active window" : k.target))
+              .filter(Boolean)
+              .join(", ");
+            if (delay > 0) {
+              const n = notify(`Testing “${rule.name}”`, {
+                detail: `Closing ${labels} in ${Math.ceil(delay)}s...`,
+                kind: "countdown",
+                duration: 0,
+              });
+              n.startCountdown(
+                delay,
+                (left) =>
+                  n.update(`Testing “${rule.name}”`, `Closing ${labels} in ${left}s...`, "countdown"),
+                () => {
+                  n.update(`Sent taskkill for ${labels}!`, `Test completed for “${rule.name}”`, "success");
+                  n.autoDismiss(3500);
+                },
+              );
+              return;
+            }
+            notify(`Sent taskkill for ${labels}!`, { detail: `Test fired for “${rule.name}”`, kind: "success" });
+            return;
+          }
+          const keySteps = (rule.steps ?? []).map(parseKeystrokeStep).filter(Boolean);
+          if (keySteps.length > 0) {
+            const delay = Math.max(...keySteps.map((k) => k.testDelay || k.delay || 0));
+            const labels = keySteps.map((k) => formatKeyCombo(k.keys, k.mode)).filter(Boolean).join(", ");
+            if (delay > 0) {
+              const n = notify(`Testing “${rule.name}”`, {
+                detail: `Pressing ${labels} in ${Math.ceil(delay)}s — switch to your game/app!`,
+                kind: "countdown",
+                duration: 0,
+              });
+              n.startCountdown(
+                delay,
+                (left) =>
+                  n.update(
+                    `Testing “${rule.name}”`,
+                    `Pressing ${labels} in ${left}s — switch to your game/app!`,
+                    "countdown",
+                  ),
+                () => {
+                  n.update(`Pressed ${labels}!`, `Test completed for “${rule.name}”`, "success");
+                  n.autoDismiss(3500);
+                },
+              );
+              return;
+            }
+            notify(`Pressed ${labels}!`, { detail: `Test fired for “${rule.name}”`, kind: "success" });
+            return;
+          }
+          toast(`Test sent: ${rule.name}`);
         } catch (err) {
           toast(err.message, { error: true });
         }
@@ -1495,6 +2431,17 @@
         );
         while (feed.children.length > FEED_MAX) feed.lastElementChild.remove();
         $("feed-empty").hidden = true;
+        if (!action.test) {
+          const keySteps = (action.steps ?? []).map(parseKeystrokeStep).filter(Boolean);
+          const keyNote = keySteps.length
+            ? ` · Key ${keySteps.map((k) => formatKeyCombo(k.keys, k.mode)).join(", ")}`
+            : "";
+          notify(action.ruleName || "Action fired", {
+            detail: `${who ? `by ${who}` : "Triggered"}${keyNote}`,
+            kind: "success",
+            duration: 4000,
+          });
+        }
       }
 
       // ---- editor: shell ----
@@ -1516,7 +2463,7 @@
       function openEditor(rule) {
         closeMenu();
         const draft = rule
-          ? structuredClone(rule)
+          ? { ...structuredClone(rule), steps: (rule.steps ?? []).map(hydrateStep) }
           : { id: newId(), name: "", enabled: true, trigger: { type: "gift" }, steps: [] };
         editor = {
           draft,
@@ -1531,9 +2478,11 @@
         $("f-user-cooldown").value = draft.userCooldown ?? "";
         $("e-form").textContent = "";
         stopSearchPreview();
+        stopKeyRecording();
         soundSearch = newSoundSearch();
         renderEditor();
         $("editor").showModal();
+        syncNotifLayer();
         $("f-name").focus();
       }
 
@@ -1990,8 +2939,9 @@
       }
 
       function renderSteps() {
-        // Re-rendering removes any open picker, so its search preview stops with it.
+        // Re-rendering removes any open picker, so its search preview and key recorder stop with it.
         stopSearchPreview();
+        stopKeyRecording();
         const steps = editor.draft.steps;
         const list = $("steps-list");
         if (steps.length) list.replaceChildren(...steps.map((s, i) => stepCard(s, i)));
@@ -2014,12 +2964,59 @@
             ? { kind, text: "" }
             : kind === "obsScene"
               ? { kind, scene: "" }
-              : { kind, url: "" };
+              : kind === "flashbang"
+                ? {
+                    kind,
+                    target: "pc",
+                    screen: "primary",
+                    color: "#ffffff",
+                    hold: 1,
+                    fade: 2.5,
+                    sound: true,
+                    volume: 0.7,
+                    text: "FLASHBANGED by {nickname}!",
+                  }
+                : kind === "freeze"
+                  ? {
+                      kind,
+                      mode: "both",
+                      duration: 3,
+                      banner: true,
+                      testDelay: 5,
+                      delay: 0,
+                    }
+                  : kind === "kill"
+                  ? {
+                      kind,
+                      targetMode: "process",
+                      target: "BloodStrike.exe",
+                      force: true,
+                      testDelay: 5,
+                      delay: 0,
+                    }
+                  : kind === "keystroke"
+                ? {
+                    kind,
+                    keys: [],
+                    hold: 0.15,
+                    count: 1,
+                    mode: "combo",
+                    testDelay: 5,
+                    delay: 0,
+                    spinDuration: 1.5,
+                    spinSpeed: 35,
+                    spinDir: "right",
+                  }
+                : { kind, url: "" };
         steps.push(step);
         renderSteps();
         if (kind === "sound") {
           $("steps-list")
             .querySelector(`[data-index="${steps.length - 1}"] .sound-search-input`)
+            ?.focus();
+        } else if (kind === "keystroke") {
+          $("steps-list")
+            .querySelector(`[data-index="${steps.length - 1}"] .key-record`)
             ?.focus();
         } else {
           focusStep(steps.length - 1);
@@ -2073,9 +3070,17 @@
               ? mediaFields(step, i)
               : step.kind === "speak"
                 ? speakFields(step, i)
-                : step.kind === "webhook"
-                  ? webhookFields(step, i)
-                  : sceneFields(step, i);
+                : step.kind === "flashbang"
+                  ? flashbangFields(step, i)
+                  : step.kind === "freeze"
+                    ? freezeFields(step, i)
+                    : step.kind === "kill"
+                      ? killFields(step, i)
+                      : step.kind === "keystroke"
+                        ? keystrokeFields(step, i)
+                        : step.kind === "webhook"
+                          ? webhookFields(step, i)
+                          : sceneFields(step, i);
         return el("div", { class: "step", "data-index": String(i) }, head, ...body);
       }
 
@@ -2352,6 +3357,746 @@
             "p",
             { class: "hint" },
             "Needs the player's Page permissions set to Advanced access to OBS. Leave the switch-back empty to stay on the new scene.",
+          ),
+        ];
+      }
+
+      // ---- flashbang ----
+
+      function flashbangFields(step, i) {
+        const colorInput = el("input", {
+          type: "color",
+          "aria-label": "Flash color",
+          style: "width:38px;height:28px;padding:0;border:1px solid var(--line-strong);border-radius:6px;background:none;cursor:pointer;",
+        });
+        colorInput.value = step.color || "#ffffff";
+        const swatches = el("div", { class: "flash-swatches" });
+        const syncSwatches = () => {
+          for (const btn of swatches.querySelectorAll("button[data-color]")) {
+            btn.setAttribute(
+              "aria-pressed",
+              String(btn.dataset.color.toLowerCase() === (step.color || "#ffffff").toLowerCase()),
+            );
+          }
+        };
+        for (const [hex, label] of FLASH_COLORS) {
+          const btn = el("button", {
+            type: "button",
+            class: "flash-swatch",
+            title: label,
+            "aria-label": label,
+            "data-color": hex,
+            style: `background:${hex};`,
+          });
+          btn.onclick = () => {
+            step.color = hex;
+            colorInput.value = hex;
+            syncSwatches();
+          };
+          swatches.append(btn);
+        }
+        colorInput.oninput = () => {
+          step.color = colorInput.value;
+          syncSwatches();
+        };
+        swatches.append(colorInput);
+        syncSwatches();
+
+        const caption = el("input", {
+          class: "input",
+          maxlength: "200",
+          autocomplete: "off",
+          placeholder: "FLASHBANGED by {nickname}!",
+          "aria-label": "Flashbang caption",
+          "data-key": `s${i}.fbText`,
+        });
+        caption.value = step.text ?? "";
+        caption.oninput = () => (step.text = caption.value);
+
+        const soundToggle = el("button", {
+          type: "button",
+          role: "switch",
+          class: "switch",
+          "aria-checked": String(step.sound !== false),
+          "aria-label": "Play bang and ear-ring sound",
+        });
+        soundToggle.onclick = () => {
+          step.sound = step.sound === false;
+          soundToggle.setAttribute("aria-checked", String(step.sound));
+        };
+
+        const previewBtn = el("button", { type: "button", class: "btn btn-small" }, "Preview flashbang");
+        previewBtn.onclick = () => previewFlashbang(step);
+
+        const overlayUrl = withToken(
+          `${location.origin}/overlays/flashbang.html?username=${encodeURIComponent(username || "YOURNAME")}`,
+        );
+
+        const screenSelect = el(
+          "select",
+          { class: "select", "aria-label": "Monitor", "data-key": `s${i}.fbScreen` },
+          el("option", { value: "all" }, "All monitors"),
+          el("option", { value: "primary" }, "Primary monitor"),
+          el("option", { value: "1" }, "Monitor 1 (leftmost)"),
+          el("option", { value: "2" }, "Monitor 2"),
+          el("option", { value: "3" }, "Monitor 3"),
+          el("option", { value: "4" }, "Monitor 4"),
+        );
+        screenSelect.value = step.screen || "all";
+        screenSelect.onchange = () => (step.screen = screenSelect.value);
+        const screenBox = el(
+          "div",
+          { class: "fields" },
+          el("label", { class: "field-label" }, "Monitor", screenSelect),
+        );
+        const syncScreenBox = () => {
+          screenBox.hidden = step.target === "obs";
+        };
+        syncScreenBox();
+
+        const targetName = `fb-target-${i}`;
+        const targetSeg = el(
+          "div",
+          { class: "segmented", role: "radiogroup", "aria-label": "Where to flash" },
+          radioOption(targetName, "pc", "My PC screen", (step.target ?? "pc") === "pc", () => {
+            step.target = "pc";
+            syncScreenBox();
+          }),
+          radioOption(targetName, "obs", "OBS only", step.target === "obs", () => {
+            step.target = "obs";
+            syncScreenBox();
+          }),
+          radioOption(targetName, "both", "Both", step.target === "both", () => {
+            step.target = "both";
+            syncScreenBox();
+          }),
+        );
+
+        return [
+          el("div", { class: "fields" }, el("span", { class: "field-label" }, "Where to flash"), targetSeg),
+          screenBox,
+          el("div", { class: "fields" }, el("span", { class: "field-label" }, "Flash color"), swatches),
+          el(
+            "div",
+            { class: "row-2" },
+            field(
+              "Hold bright (seconds)",
+              numberInput({
+                label: "Hold bright (seconds)",
+                key: `s${i}.fbHold`,
+                min: "0.1",
+                max: "10",
+                step: "0.1",
+                value: step.hold ?? 1,
+                onChange: (raw) => setNumber(step, "hold", raw),
+              }),
+              `s${i}.fbHold`,
+            ),
+            field(
+              "Fade out (seconds)",
+              numberInput({
+                label: "Fade out (seconds)",
+                key: `s${i}.fbFade`,
+                min: "0.2",
+                max: "10",
+                step: "0.1",
+                value: step.fade ?? 2.5,
+                onChange: (raw) => setNumber(step, "fade", raw),
+              }),
+              `s${i}.fbFade`,
+            ),
+          ),
+          el(
+            "div",
+            { class: "fields" },
+            el("label", { class: "field-label" }, "On-screen text (optional)", caption),
+            varChips(caption),
+          ),
+          el(
+            "div",
+            { class: "switch-row" },
+            el(
+              "div",
+              { class: "row-text" },
+              el("div", { class: "row-title" }, "Bang + ear-ring sound"),
+              el("div", { class: "row-desc" }, "Synthesized sound plays inside OBS with zero extra files."),
+            ),
+            soundToggle,
+          ),
+          volumeField(step, "Sound volume"),
+          el("div", { class: "chips" }, previewBtn),
+          el(
+            "p",
+            { class: "hint" },
+            "My PC screen flashes right over your monitor (click-through, won't steal focus — needs key_bridge.py running and game in Borderless/Windowed Fullscreen). OBS only plays in /overlays/actions.html or /overlays/flashbang.html.",
+          ),
+        ];
+      }
+
+      // ---- freeze input (stop keyboard / mouse) ----
+
+      function freezeFields(step, i) {
+        const modeName = `freeze-mode-${i}`;
+        const modeSeg = el(
+          "div",
+          { class: "segmented", role: "radiogroup", "aria-label": "What to freeze" },
+          radioOption(modeName, "both", "Keyboard + Mouse", (step.mode ?? "both") === "both", () => {
+            step.mode = "both";
+          }),
+          radioOption(modeName, "keyboard", "Keyboard only", step.mode === "keyboard", () => {
+            step.mode = "keyboard";
+          }),
+          radioOption(modeName, "mouse", "Mouse only", step.mode === "mouse", () => {
+            step.mode = "mouse";
+          }),
+        );
+
+        const bannerToggle = el("button", {
+          type: "button",
+          role: "switch",
+          class: "switch",
+          "aria-checked": String(step.banner !== false),
+          "aria-label": "Show frozen countdown banner",
+        });
+        bannerToggle.onclick = () => {
+          step.banner = step.banner === false;
+          bannerToggle.setAttribute("aria-checked", String(step.banner));
+        };
+
+        return [
+          el("div", { class: "fields" }, el("span", { class: "field-label" }, "What to freeze"), modeSeg),
+          field(
+            "Freeze duration (seconds)",
+            numberInput({
+              label: "Freeze duration (seconds)",
+              key: `s${i}.frDuration`,
+              min: "0.2",
+              max: "30",
+              step: "0.5",
+              value: step.duration ?? 3,
+              onChange: (raw) => setNumber(step, "duration", raw),
+            }),
+            `s${i}.frDuration`,
+          ),
+          el(
+            "div",
+            { class: "switch-row" },
+            el(
+              "div",
+              { class: "row-text" },
+              el("div", { class: "row-title" }, "Show frozen countdown banner"),
+              el("div", { class: "row-desc" }, "Displays a small red countdown badge at the top of your main monitor."),
+            ),
+            bannerToggle,
+          ),
+          el(
+            "div",
+            { class: "row-2" },
+            field(
+              "Test delay (seconds)",
+              numberInput({
+                label: "Test delay (seconds)",
+                key: `s${i}.frTestDelay`,
+                min: "0",
+                max: "30",
+                step: "1",
+                value: step.testDelay ?? 5,
+                onChange: (raw) => setNumber(step, "testDelay", raw),
+              }),
+              `s${i}.frTestDelay`,
+            ),
+            field(
+              "Live gift delay (seconds)",
+              numberInput({
+                label: "Live gift delay (seconds)",
+                key: `s${i}.frDelay`,
+                min: "0",
+                max: "30",
+                step: "0.5",
+                value: step.delay ?? 0,
+                onChange: (raw) => setNumber(step, "delay", raw),
+              }),
+              `s${i}.frDelay`,
+            ),
+          ),
+          el(
+            "p",
+            { class: "hint" },
+            "Locks your physical input via your local bridge (127.0.0.1:8787). Press Ctrl + Alt + F12 anytime to unlock immediately (Ctrl + Alt + Del also always works). Multiple gifts stack up to 60 s max.",
+          ),
+        ];
+      }
+
+      // ---- close / kill app (taskkill) ----
+
+      function killFields(step, i) {
+        const exeInput = el("input", {
+          type: "text",
+          class: "input",
+          placeholder: "Type any app .exe (e.g. BloodStrike.exe, chrome.exe)",
+          autocomplete: "off",
+          spellcheck: "false",
+          "aria-label": "Process name (.exe)",
+          "data-key": `s${i}.killTarget`,
+        });
+        exeInput.value = step.target ?? "";
+        exeInput.oninput = () => (step.target = exeInput.value);
+
+        const runningSelect = el(
+          "select",
+          { class: "select", "aria-label": "Pick a running app" },
+          el("option", { value: "" }, "Click Refresh apps to load open apps…"),
+        );
+        const procStatus = el("span", { class: "hint" }, "");
+        const refreshBtn = el("button", { type: "button", class: "btn btn-small" }, "Refresh apps");
+        const loadRunningApps = async () => {
+          refreshBtn.disabled = true;
+          procStatus.textContent = "Loading…";
+          try {
+            const res = await fetch(PROCESSES_URL);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            const list = Array.isArray(data.processes) ? data.processes : [];
+            const opts = [
+              el("option", { value: "" }, list.length ? `Choose an open app (${list.length})…` : "No open apps found"),
+              ...list.map((p) => {
+                const label = p.title && p.title !== p.exe ? `${p.exe} — ${p.title.slice(0, 48)}` : p.exe;
+                return el("option", { value: p.exe }, label);
+              }),
+            ];
+            runningSelect.replaceChildren(...opts);
+            const cur = (step.target ?? "").toLowerCase();
+            const match = list.find((p) => String(p.exe).toLowerCase() === cur);
+            runningSelect.value = match ? match.exe : "";
+            procStatus.textContent = `${list.length} open app${list.length === 1 ? "" : "s"}`;
+          } catch {
+            procStatus.textContent = "Restart start-key-bridge.bat to load open apps.";
+          } finally {
+            refreshBtn.disabled = false;
+          }
+        };
+        runningSelect.onchange = () => {
+          if (!runningSelect.value) return;
+          step.targetMode = "process";
+          step.target = runningSelect.value;
+          exeInput.value = runningSelect.value;
+        };
+        refreshBtn.onclick = loadRunningApps;
+
+        const presetRow = el(
+          "div",
+          { class: "key-quick-row" },
+          el("span", { class: "hint" }, "Quick pick:"),
+          ...KILL_PRESETS.map(([exe, label]) => {
+            const btn = el("button", { type: "button", class: "btn btn-small" }, label);
+            btn.onclick = () => {
+              step.targetMode = "process";
+              step.target = exe;
+              exeInput.value = exe;
+              syncMode();
+            };
+            return btn;
+          }),
+        );
+
+        const exeBox = el(
+          "div",
+          { class: "fields" },
+          el(
+            "div",
+            { class: "fields" },
+            el("span", { class: "field-label" }, "Pick from open apps"),
+            el("div", { class: "key-add-row" }, runningSelect, refreshBtn),
+            procStatus,
+          ),
+          field("Or type any app / game executable (.exe)", exeInput, `s${i}.killTarget`),
+          presetRow,
+        );
+        loadRunningApps();
+
+        const syncMode = () => {
+          exeBox.hidden = step.targetMode === "foreground";
+        };
+        syncMode();
+
+        const modeName = `kill-mode-${i}`;
+        const modeSeg = el(
+          "div",
+          { class: "segmented", role: "radiogroup", "aria-label": "What to close" },
+          radioOption(modeName, "process", "Specific app (.exe)", step.targetMode !== "foreground", () => {
+            step.targetMode = "process";
+            syncMode();
+          }),
+          radioOption(modeName, "foreground", "Active window", step.targetMode === "foreground", () => {
+            step.targetMode = "foreground";
+            syncMode();
+          }),
+        );
+
+        const forceToggle = el("button", {
+          type: "button",
+          role: "switch",
+          class: "switch",
+          "aria-checked": String(step.force !== false),
+          "aria-label": "Force close (/F)",
+        });
+        forceToggle.onclick = () => {
+          step.force = step.force === false;
+          forceToggle.setAttribute("aria-checked", String(step.force));
+        };
+
+        return [
+          el("div", { class: "fields" }, el("span", { class: "field-label" }, "What to close"), modeSeg),
+          exeBox,
+          el(
+            "div",
+            { class: "switch-row" },
+            el(
+              "div",
+              { class: "row-text" },
+              el("div", { class: "row-title" }, "Force kill (/F)"),
+              el("div", { class: "row-desc" }, "Closes games immediately even if they ignore Alt + F4."),
+            ),
+            forceToggle,
+          ),
+          el(
+            "div",
+            { class: "row-2" },
+            field(
+              "Test delay (seconds)",
+              numberInput({
+                label: "Test delay (seconds)",
+                key: `s${i}.killTestDelay`,
+                min: "0",
+                max: "30",
+                step: "1",
+                value: step.testDelay ?? 5,
+                onChange: (raw) => setNumber(step, "testDelay", raw),
+              }),
+              `s${i}.killTestDelay`,
+            ),
+            field(
+              "Live gift delay (seconds)",
+              numberInput({
+                label: "Live gift delay (seconds)",
+                key: `s${i}.killDelay`,
+                min: "0",
+                max: "30",
+                step: "0.5",
+                value: step.delay ?? 0,
+                onChange: (raw) => setNumber(step, "delay", raw),
+              }),
+              `s${i}.killDelay`,
+            ),
+          ),
+          el(
+            "p",
+            { class: "hint" },
+            "Uses Windows taskkill via your local bridge (127.0.0.1:8787). System apps, Explorer, bridge, and tiklive are protected and cannot be killed.",
+          ),
+        ];
+      }
+
+      // ---- keystroke ----
+
+      let keyRecordingStop = null;
+      function stopKeyRecording() {
+        if (keyRecordingStop) {
+          const fn = keyRecordingStop;
+          keyRecordingStop = null;
+          fn();
+        }
+      }
+
+      function keystrokeFields(step, i) {
+        if (!Array.isArray(step.keys)) step.keys = [];
+        const chips = el("div", { class: "key-chips", "data-key": `s${i}.keys`, tabindex: "-1" });
+        const spinBox = el("div", { class: "fields" });
+        const syncSpinBox = () => {
+          spinBox.hidden = !keystrokeHasSpin(step.keys);
+        };
+        const dirName = `spin-dir-${i}`;
+        const dirSeg = el(
+          "div",
+          { class: "segmented", role: "radiogroup", "aria-label": "Spin direction" },
+          radioOption(dirName, "right", "Right (clockwise)", step.spinDir !== "left", () => {
+            step.spinDir = "right";
+          }),
+          radioOption(dirName, "left", "Left (counter-clockwise)", step.spinDir === "left", () => {
+            step.spinDir = "left";
+          }),
+        );
+        spinBox.append(
+          el(
+            "div",
+            { class: "row-2" },
+            field(
+              "Spin duration (seconds)",
+              numberInput({
+                label: "Spin duration (seconds)",
+                key: `s${i}.spinDuration`,
+                min: "0.1",
+                max: "10",
+                step: "0.1",
+                value: step.spinDuration ?? 1.5,
+                onChange: (raw) => setNumber(step, "spinDuration", raw),
+              }),
+              `s${i}.spinDuration`,
+            ),
+            field(
+              "Spin speed (px/tick)",
+              numberInput({
+                label: "Spin speed (px/tick)",
+                key: `s${i}.spinSpeed`,
+                min: "5",
+                max: "300",
+                step: "5",
+                value: step.spinSpeed ?? 35,
+                onChange: (raw) => setNumber(step, "spinSpeed", raw),
+              }),
+              `s${i}.spinSpeed`,
+            ),
+          ),
+          el("div", { class: "fields" }, el("span", { class: "field-label" }, "Spin direction"), dirSeg),
+        );
+
+        const drawChips = () => {
+          syncSpinBox();
+          if (!step.keys.length) {
+            chips.replaceChildren(
+              el("span", { class: "key-empty" }, "No inputs yet. Record keys, type a key, or pick mouse/spin below."),
+            );
+            return;
+          }
+          const sepText = step.mode === "sequence" ? "→" : "+";
+          const nodes = [];
+          step.keys.forEach((k, idx) => {
+            if (idx > 0) nodes.push(el("span", { class: "key-sep" }, sepText));
+            const rm = el(
+              "button",
+              { type: "button", "aria-label": `Remove ${formatKey(k)}`, title: "Remove key" },
+              "×",
+            );
+            rm.onclick = () => {
+              step.keys.splice(idx, 1);
+              drawChips();
+            };
+            nodes.push(el("span", { class: "key-chip" }, formatKey(k), rm));
+          });
+          chips.replaceChildren(...nodes);
+        };
+        drawChips();
+
+        const recordBtn = el(
+          "button",
+          { type: "button", class: "btn btn-small key-record" },
+          "Record keys",
+        );
+        const startRecording = () => {
+          if (keyRecordingStop) {
+            stopKeyRecording();
+            return;
+          }
+          const held = new Set();
+          const captured = [];
+          recordBtn.classList.add("recording");
+          recordBtn.textContent = "Press keys… (Done)";
+          const onKeyDown = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.repeat) return;
+            const k = keyFromEvent(e);
+            if (!k || !VALID_KEYS.has(k)) {
+              toast(`Unsupported key: ${e.key}`, { error: true, duration: 2500 });
+              return;
+            }
+            held.add(k);
+            if (step.mode === "sequence" || !captured.includes(k)) {
+              if (captured.length < 10) captured.push(k);
+            }
+            step.keys = [...captured];
+            drawChips();
+          };
+          const onKeyUp = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const k = keyFromEvent(e);
+            held.delete(k);
+            if (held.size === 0 && captured.length > 0 && step.mode !== "sequence") {
+              stopKeyRecording();
+            }
+          };
+          window.addEventListener("keydown", onKeyDown, true);
+          window.addEventListener("keyup", onKeyUp, true);
+          keyRecordingStop = () => {
+            window.removeEventListener("keydown", onKeyDown, true);
+            window.removeEventListener("keyup", onKeyUp, true);
+            recordBtn.classList.remove("recording");
+            recordBtn.textContent = "Record keys";
+          };
+        };
+        recordBtn.onclick = startRecording;
+
+        const addInput = el("input", {
+          type: "text",
+          class: "input",
+          placeholder: "Type key (w, [, ], space, ctrl)",
+          autocomplete: "off",
+          spellcheck: "false",
+          "aria-label": "Add a key name",
+        });
+        const addTypedKey = () => {
+          const parts = addInput.value.trim();
+          if (!parts) return;
+          const items =
+            parts === "+"
+              ? ["+"]
+              : parts.split(/\s+/).flatMap((p) => (p === "+" ? ["+"] : p.split("+")));
+          const added = [];
+          const bad = [];
+          for (const raw of items) {
+            const k = normalizeKeyName(raw);
+            if (!k) continue;
+            if (!VALID_KEYS.has(k)) bad.push(raw);
+            else added.push(k);
+          }
+          if (bad.length) {
+            toast(`Unsupported key(s): ${bad.join(", ")}`, { error: true, duration: 3000 });
+            return;
+          }
+          for (const k of added) {
+            if (step.keys.length >= 10) break;
+            if (step.mode === "sequence" || !step.keys.includes(k)) step.keys.push(k);
+          }
+          addInput.value = "";
+          drawChips();
+        };
+        addInput.onkeydown = (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            addTypedKey();
+          }
+        };
+        const addBtn = el("button", { type: "button", class: "btn btn-small" }, "Add");
+        addBtn.onclick = addTypedKey;
+        const clearBtn = el("button", { type: "button", class: "btn btn-ghost btn-small" }, "Clear");
+        clearBtn.onclick = () => {
+          stopKeyRecording();
+          step.keys = [];
+          drawChips();
+        };
+
+        const quickAdd = (keyName, label) => {
+          const btn = el("button", { type: "button", class: "btn btn-small" }, label);
+          btn.onclick = () => {
+            if (step.keys.length >= 10) return;
+            if (step.mode === "sequence" || !step.keys.includes(keyName)) {
+              step.keys.push(keyName);
+              drawChips();
+            }
+          };
+          return btn;
+        };
+        const quickRow = el(
+          "div",
+          { class: "key-quick-row" },
+          el("span", { class: "hint" }, "Mouse / spin:"),
+          quickAdd("lclick", "+ Left click"),
+          quickAdd("rclick", "+ Right click"),
+          quickAdd("mclick", "+ Middle click"),
+          quickAdd("spin", "+ Helicopter spin"),
+        );
+
+        const modeName = `key-mode-${i}`;
+        const modeSeg = el(
+          "div",
+          { class: "segmented", role: "radiogroup", "aria-label": "Combo mode" },
+          radioOption(modeName, "combo", "Hold together (combo)", step.mode !== "sequence", () => {
+            step.mode = "combo";
+            drawChips();
+          }),
+          radioOption(modeName, "sequence", "One by one (sequence)", step.mode === "sequence", () => {
+            step.mode = "sequence";
+            drawChips();
+          }),
+        );
+
+        return [
+          el(
+            "div",
+            { class: "fields" },
+            el("span", { class: "field-label" }, "Keys / mouse / spin (supports combos like [ + ], W + Spin, Ctrl + Left Click)"),
+            chips,
+            el("div", { class: "key-add-row" }, recordBtn, addInput, addBtn, clearBtn),
+            quickRow,
+            el("p", { class: "field-error", "data-error": `s${i}.keys` }),
+          ),
+          spinBox,
+          el("div", { class: "fields" }, el("span", { class: "field-label" }, "Combo mode"), modeSeg),
+          el(
+            "div",
+            { class: "row-2" },
+            field(
+              "Hold duration (seconds)",
+              numberInput({
+                label: "Hold duration (seconds)",
+                key: `s${i}.hold`,
+                min: "0.02",
+                max: "10",
+                step: "0.05",
+                value: step.hold ?? 0.15,
+                onChange: (raw) => setNumber(step, "hold", raw),
+              }),
+              `s${i}.hold`,
+            ),
+            field(
+              "Repeat count",
+              numberInput({
+                label: "Repeat count",
+                key: `s${i}.count`,
+                min: "1",
+                max: "10",
+                step: "1",
+                value: step.count ?? 1,
+                onChange: (raw) => setNumber(step, "count", raw),
+              }),
+              `s${i}.count`,
+            ),
+          ),
+          el(
+            "div",
+            { class: "row-2" },
+            field(
+              "Test delay (seconds)",
+              numberInput({
+                label: "Test delay (seconds)",
+                key: `s${i}.testDelay`,
+                min: "0",
+                max: "30",
+                step: "1",
+                value: step.testDelay ?? 5,
+                onChange: (raw) => setNumber(step, "testDelay", raw),
+              }),
+              `s${i}.testDelay`,
+            ),
+            field(
+              "Live gift delay (seconds)",
+              numberInput({
+                label: "Live gift delay (seconds)",
+                key: `s${i}.delay`,
+                min: "0",
+                max: "30",
+                step: "0.5",
+                value: step.delay ?? 0,
+                onChange: (raw) => setNumber(step, "delay", raw),
+              }),
+              `s${i}.delay`,
+            ),
+          ),
+          el(
+            "p",
+            { class: "hint" },
+            "Uses your local keyboard bridge (http://127.0.0.1:8787). Test delay lets you switch to your game/app before the key presses; live gifts stay instant unless Live gift delay is set.",
           ),
         ];
       }
@@ -3237,6 +4982,63 @@
               add(`s${i}.revert`, "Enter 1 to 3600 seconds.");
             }
             break;
+          case "flashbang":
+            if (s.hold !== undefined && !inRange(s.hold, 0.1, 10)) {
+              add(`s${i}.fbHold`, "Enter 0.1 to 10 seconds.");
+            }
+            if (s.fade !== undefined && !inRange(s.fade, 0.2, 10)) {
+              add(`s${i}.fbFade`, "Enter 0.2 to 10 seconds.");
+            }
+            break;
+          case "freeze":
+            if (s.duration !== undefined && !inRange(s.duration, 0.2, 30)) {
+              add(`s${i}.frDuration`, "Enter 0.2 to 30 seconds.");
+            }
+            if (s.testDelay !== undefined && !inRange(s.testDelay, 0, 30)) {
+              add(`s${i}.frTestDelay`, "Enter 0 to 30 seconds.");
+            }
+            if (s.delay !== undefined && !inRange(s.delay, 0, 30)) {
+              add(`s${i}.frDelay`, "Enter 0 to 30 seconds.");
+            }
+            break;
+          case "kill":
+            if (s.targetMode !== "foreground" && !(s.target ?? "").trim()) {
+              add(`s${i}.killTarget`, "Enter an executable name like BloodStrike.exe.");
+            }
+            if (s.testDelay !== undefined && !inRange(s.testDelay, 0, 30)) {
+              add(`s${i}.killTestDelay`, "Enter 0 to 30 seconds.");
+            }
+            if (s.delay !== undefined && !inRange(s.delay, 0, 30)) {
+              add(`s${i}.killDelay`, "Enter 0 to 30 seconds.");
+            }
+            break;
+          case "keystroke":
+            if (!Array.isArray(s.keys) || s.keys.length === 0) {
+              add(`s${i}.keys`, "Record or add at least one key.");
+            } else if (s.keys.some((k) => !VALID_KEYS.has(normalizeKeyName(k)))) {
+              add(`s${i}.keys`, "One or more keys are not supported.");
+            }
+            if (s.hold !== undefined && !inRange(s.hold, 0.02, 10)) {
+              add(`s${i}.hold`, "Enter 0.02 to 10 seconds.");
+            }
+            if (s.count !== undefined && !(Number.isInteger(s.count) && inRange(s.count, 1, 10))) {
+              add(`s${i}.count`, "Enter a whole number from 1 to 10.");
+            }
+            if (s.testDelay !== undefined && !inRange(s.testDelay, 0, 30)) {
+              add(`s${i}.testDelay`, "Enter 0 to 30 seconds.");
+            }
+            if (s.delay !== undefined && !inRange(s.delay, 0, 30)) {
+              add(`s${i}.delay`, "Enter 0 to 30 seconds.");
+            }
+            if (keystrokeHasSpin(s.keys)) {
+              if (s.spinDuration !== undefined && !inRange(s.spinDuration, 0.1, 10)) {
+                add(`s${i}.spinDuration`, "Enter 0.1 to 10 seconds.");
+              }
+              if (s.spinSpeed !== undefined && !inRange(s.spinSpeed, 5, 300)) {
+                add(`s${i}.spinSpeed`, "Enter 5 to 300 px/tick.");
+              }
+            }
+            break;
           case "webhook": {
             const url = (s.url ?? "").trim();
             if (!url) add(`s${i}.url`, "Enter the address to call.");
@@ -3342,6 +5144,14 @@
             if (s.rate !== undefined) out.rate = s.rate;
             return out;
           }
+          case "flashbang":
+            return flashbangToWebhook(s);
+          case "freeze":
+            return freezeToWebhook(s);
+          case "kill":
+            return killToWebhook(s);
+          case "keystroke":
+            return keystrokeToWebhook(s);
           case "webhook": {
             // POST and an empty body are the defaults, so they're left out.
             const out = { kind: "webhook", url: (s.url ?? "").trim() };
@@ -3409,7 +5219,11 @@
         e.preventDefault();
         closeEditor();
       });
-      $("editor").addEventListener("close", stopSearchPreview);
+      $("editor").addEventListener("close", () => {
+        stopSearchPreview();
+        stopKeyRecording();
+        syncNotifLayer();
+      });
       $("editor-close").onclick = closeEditor;
       $("editor-cancel").onclick = closeEditor;
       newButton.onclick = () => openEditor(null);

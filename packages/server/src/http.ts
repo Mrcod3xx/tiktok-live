@@ -94,7 +94,7 @@ const STATIC_HEADERS = {
   "cache-control": "no-cache",
   // Overlays are plain HTML with inline scripts/styles; remote images (avatars, gifts) and media are allowed.
   "content-security-policy":
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * data: blob:; connect-src 'self' ws: wss:; frame-ancestors 'self'",
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * data: blob:; connect-src 'self' ws: wss: http://127.0.0.1:8787; frame-ancestors 'self'",
 };
 
 const MIME: Record<string, string> = {
