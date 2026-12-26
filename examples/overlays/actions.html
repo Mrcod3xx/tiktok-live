@@ -855,6 +855,147 @@
         margin: 0 2px 0 0;
         font-size: 12px;
       }
+      /* Bridge status + panic bar */
+      .bridge-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 14px;
+        margin-bottom: 22px;
+        padding: 10px 14px;
+      }
+      .bridge-bar-left,
+      .bridge-bar-right {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .bridge-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 24px;
+        padding: 0 10px;
+        border: 1px solid var(--line-strong);
+        border-radius: 999px;
+        background: var(--field);
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .bridge-pill .bdot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--faint);
+      }
+      .bridge-pill.ok {
+        color: var(--success);
+        border-color: rgba(95, 211, 154, 0.35);
+      }
+      .bridge-pill.ok .bdot {
+        background: var(--success);
+      }
+      .bridge-pill.warn {
+        color: var(--warning);
+        border-color: rgba(240, 192, 96, 0.38);
+      }
+      .bridge-pill.warn .bdot {
+        background: var(--warning);
+      }
+      .bridge-pill.err {
+        color: var(--danger);
+        border-color: rgba(255, 138, 138, 0.4);
+      }
+      .bridge-pill.err .bdot {
+        background: var(--danger);
+      }
+      .btn-panic-sm {
+        height: 26px;
+        padding: 0 10px;
+        border: 1px solid #dc2626;
+        border-radius: 7px;
+        background: #b91c1c;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .btn-panic-sm:hover:not(:disabled) {
+        background: #dc2626;
+        filter: none;
+      }
+      /* Rule search bar, category pills, quick test button */
+      .rules-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 10px;
+      }
+      .rules-toolbar .input {
+        flex: 1 1 200px;
+        height: 30px;
+        font-size: 13px;
+      }
+      .rule-desc-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .cat-pill {
+        display: inline-flex;
+        align-items: center;
+        height: 18px;
+        padding: 0 6px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        background: var(--segmented);
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .cat-pill.flashbang {
+        background: rgba(245, 158, 11, 0.16);
+        color: #f59e0b;
+      }
+      .cat-pill.freeze {
+        background: rgba(239, 68, 68, 0.16);
+        color: #f87171;
+      }
+      .cat-pill.chaos {
+        background: rgba(168, 85, 247, 0.16);
+        color: #c084fc;
+      }
+      .cat-pill.keystroke {
+        background: rgba(59, 130, 246, 0.16);
+        color: #60a5fa;
+      }
+      .cat-pill.kill {
+        background: rgba(244, 63, 94, 0.16);
+        color: #fb7185;
+      }
+      .cat-pill.sound,
+      .cat-pill.media {
+        background: rgba(16, 185, 129, 0.16);
+        color: #34d399;
+      }
+      .cat-pill.speak {
+        background: rgba(14, 165, 233, 0.16);
+        color: #38bdf8;
+      }
+      .quick-test {
+        width: 28px;
+        height: 26px;
+        padding: 0;
+        font-size: 11px;
+      }
       .flash-swatches {
         display: flex;
         flex-wrap: wrap;
@@ -1014,12 +1155,49 @@
               <button id="load-retry" type="button" class="btn btn-small">Retry</button>
             </div>
 
+            <div class="card bridge-bar" id="bridge-bar">
+              <div class="bridge-bar-left">
+                <span class="bridge-pill" id="ab-conn">
+                  <span class="bdot"></span>
+                  <span id="ab-conn-text">Bridge…</span>
+                </span>
+                <span class="bridge-pill" id="ab-admin" hidden></span>
+                <span class="hint" id="ab-active"></span>
+              </div>
+              <div class="bridge-bar-right">
+                <label class="inline" style="gap: 6px; font-size: 12.5px">
+                  <button
+                    type="button"
+                    role="switch"
+                    class="switch"
+                    id="ab-pause"
+                    aria-checked="false"
+                    aria-label="Pause Chaos"
+                    disabled
+                  ></button>
+                  <span id="ab-pause-label">Pause</span>
+                </label>
+                <a class="btn btn-small" id="control-link" href="/control.html">PC Control</a>
+                <button type="button" class="btn btn-panic-sm" id="ab-panic" disabled>PANIC STOP</button>
+              </div>
+            </div>
+
             <section class="section" aria-labelledby="sec-actions">
               <h2 class="section-title" id="sec-actions">Actions</h2>
               <p class="hint section-note">
                 To show images and videos on stream, add the Actions player from
                 <a id="overlays-link" href="/overlays.html#actions">Overlays</a>.
               </p>
+              <div class="rules-toolbar" id="rules-toolbar" hidden>
+                <input
+                  type="search"
+                  id="rules-search"
+                  class="input"
+                  placeholder="Filter actions by name, gift, or step…"
+                  aria-label="Filter actions"
+                />
+                <span class="hint" id="rules-count"></span>
+              </div>
               <ul id="rules" class="group rules" hidden></ul>
               <div id="rules-empty" class="group start" hidden>
                 <div>
@@ -1131,6 +1309,7 @@
               <button type="button" class="btn btn-small" data-add="flashbang">Flashbang</button>
               <button type="button" class="btn btn-small" data-add="keystroke">Keystroke / Mouse</button>
               <button type="button" class="btn btn-small" data-add="freeze">Freeze input</button>
+              <button type="button" class="btn btn-small" data-add="chaos">PC Chaos</button>
               <button type="button" class="btn btn-small" data-add="kill">Close / Kill app</button>
               <button type="button" class="btn btn-small" data-add="webhook">Webhook</button>
             </div>
@@ -1413,6 +1592,42 @@
           trigger: { type: "likes", every: 1000 },
           steps: [{ kind: "speak", text: "We just hit {likes} likes!" }],
         },
+        {
+          name: "Rose -> PC Flashbang",
+          trigger: { type: "gift", giftId: 5655, giftName: "Rose", perGift: true },
+          steps: [
+            {
+              kind: "webhook",
+              url: "http://127.0.0.1:8787/flashbang?type=flashbang&target=pc&screen=primary&color=%23ffffff&hold=0.8&fade=2&sound=1&volume=0.7&text=FLASHBANGED+by+{nickname}%21",
+              method: "GET",
+            },
+          ],
+        },
+        {
+          name: "Follow -> Helicopter Spin",
+          trigger: { type: "follow" },
+          userCooldown: 2,
+          steps: [
+            {
+              kind: "webhook",
+              url: "http://127.0.0.1:8787/key",
+              method: "POST",
+              body: '{"keys":["spin"],"hold":0.15,"count":1,"mode":"combo","spinDuration":3,"spinSpeed":100,"testDelay":5,"viewer":"{nickname}","gift":"{giftName}"}',
+            },
+          ],
+        },
+        {
+          name: "Gift -> Freeze Mouse (3s)",
+          trigger: { type: "gift", minCoins: 10 },
+          steps: [
+            {
+              kind: "webhook",
+              url: "http://127.0.0.1:8787/freeze",
+              method: "POST",
+              body: '{"mode":"mouse","duration":3,"banner":true,"testDelay":5,"viewer":"{nickname}","gift":"{giftName}"}',
+            },
+          ],
+        },
       ];
       const FROM_LABEL = {
         followers: "followers",
@@ -1428,9 +1643,149 @@
         flashbang: "Flashbang overlay",
         keystroke: "Keystroke / Mouse",
         freeze: "Freeze input (lock PC)",
+        chaos: "PC Chaos effect",
         kill: "Close / Kill app (taskkill)",
         webhook: "Webhook",
       };
+      const BRIDGE_BASE = "http://127.0.0.1:8787";
+      const CHAOS_BRIDGE_URL = `${BRIDGE_BASE}/chaos`;
+      const CHAOS_EFFECTS = [
+        ["invert", "Mouse Invert (reverse axes)"],
+        ["drift", "Drunk Mouse (random shake)"],
+        ["bsod", "Fake Blue Screen (BSOD)"],
+        ["glitch", "Screen Glitch (scanlines)"],
+        ["randomkey", "Random Movement (WASD)"],
+        ["volume", "Volume Troll (mute/down/up)"],
+      ];
+      const CHAOS_LABELS = {
+        invert: "Mouse Invert",
+        drift: "Drunk Mouse",
+        bsod: "Fake BSOD",
+        glitch: "Screen Glitch",
+        randomkey: "Random Keys",
+        volume: "Volume Troll",
+      };
+      let bridgeMonitors = [];
+
+      async function loadBridgeMonitors() {
+        try {
+          const res = await fetch(`${BRIDGE_BASE}/monitors`, { cache: "no-store" });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (Array.isArray(data.monitors)) bridgeMonitors = data.monitors;
+        } catch {}
+      }
+
+      function populateMonitorSelect(select, currentVal) {
+        const opts = [
+          el("option", { value: "all" }, "All monitors"),
+          el("option", { value: "primary" }, "Primary monitor"),
+          ...(bridgeMonitors.length
+            ? bridgeMonitors.map((m) =>
+                el("option", { value: String(m.index) }, m.label || `Monitor ${m.index}`),
+              )
+            : [
+                el("option", { value: "1" }, "Monitor 1 (leftmost)"),
+                el("option", { value: "2" }, "Monitor 2"),
+                el("option", { value: "3" }, "Monitor 3"),
+                el("option", { value: "4" }, "Monitor 4"),
+              ]),
+        ];
+        select.replaceChildren(...opts);
+        select.value = [...opts].some((o) => o.value === currentVal) ? currentVal : "primary";
+      }
+
+      function parseChaosStep(s) {
+        if (s?.kind === "chaos") {
+          return {
+            effect: CHAOS_LABELS[s.effect] ? s.effect : "invert",
+            duration: s.duration ?? 4,
+            intensity: s.intensity ?? 22,
+            screen: s.screen || "primary",
+            sound: s.sound !== false,
+            banner: s.banner !== false,
+            text: s.text ?? "",
+            keys: Array.isArray(s.keys)
+              ? s.keys.join(", ")
+              : typeof s.keys === "string"
+                ? s.keys
+                : "w, a, s, d, space",
+            volumeAction:
+              s.volumeAction === "down" || s.volumeAction === "up" ? s.volumeAction : "mute",
+            volumeSteps: s.volumeSteps ?? 8,
+            testDelay: s.testDelay ?? 5,
+            delay: s.delay ?? 0,
+          };
+        }
+        if (s?.kind !== "webhook" || !/^http:\/\/127\.0\.0\.1:8787\/chaos(\?|$)/i.test(s.url ?? "")) {
+          return null;
+        }
+        try {
+          const data = JSON.parse(s.body ?? "");
+          if (!data || typeof data !== "object") return null;
+          const eff = String(data.effect || "invert").toLowerCase();
+          return {
+            effect: CHAOS_LABELS[eff] ? eff : "invert",
+            duration: Number.isFinite(Number(data.duration)) ? Number(data.duration) : 4,
+            intensity: Number.isFinite(Number(data.intensity)) ? Number(data.intensity) : 22,
+            screen: data.screen || "primary",
+            sound: data.sound !== false,
+            banner: data.banner !== false,
+            text: data.text ?? "",
+            keys: Array.isArray(data.keys)
+              ? data.keys.join(", ")
+              : typeof data.keys === "string"
+                ? data.keys
+                : "w, a, s, d, space",
+            volumeAction:
+              data.volumeAction === "down" || data.volumeAction === "up" ? data.volumeAction : "mute",
+            volumeSteps: Number.isFinite(Number(data.volumeSteps)) ? Number(data.volumeSteps) : 8,
+            testDelay: Number.isFinite(Number(data.testDelay)) ? Number(data.testDelay) : 0,
+            delay: Number.isFinite(Number(data.delay)) ? Number(data.delay) : 0,
+          };
+        } catch {
+          return null;
+        }
+      }
+
+      function chaosToWebhook(s) {
+        const effect = CHAOS_LABELS[s.effect] ? s.effect : "invert";
+        const payload = { effect };
+        if (effect === "volume") {
+          payload.volumeAction = s.volumeAction || "mute";
+          if (payload.volumeAction === "mute") payload.duration = s.duration ?? 4;
+          else payload.volumeSteps = s.volumeSteps ?? 8;
+        } else {
+          payload.duration = s.duration ?? 4;
+        }
+        if (effect === "drift") payload.intensity = s.intensity ?? 22;
+        if (effect === "bsod" || effect === "glitch") {
+          payload.screen = s.screen || "primary";
+          payload.sound = s.sound !== false;
+          const text = (s.text ?? "").trim();
+          if (text) payload.text = text;
+        }
+        if (effect === "invert" || effect === "drift" || effect === "randomkey") {
+          payload.banner = s.banner !== false;
+        }
+        if (effect === "randomkey") {
+          const parsed = String(s.keys ?? "w, a, s, d, space")
+            .split(/[,\s+]+/)
+            .map((k) => k.trim().toLowerCase())
+            .filter(Boolean);
+          payload.keys = parsed.length ? parsed : ["w", "a", "s", "d", "space"];
+        }
+        if (s.testDelay && s.testDelay > 0) payload.testDelay = s.testDelay;
+        if (s.delay && s.delay > 0) payload.delay = s.delay;
+        payload.viewer = "{nickname}";
+        payload.gift = "{giftName}";
+        return {
+          kind: "webhook",
+          url: CHAOS_BRIDGE_URL,
+          method: "POST",
+          body: JSON.stringify(payload),
+        };
+      }
       const FREEZE_BRIDGE_URL = "http://127.0.0.1:8787/freeze";
 
       function parseFreezeStep(s) {
@@ -1871,6 +2226,8 @@
         if (fb) return { kind: "flashbang", ...fb };
         const fr = parseFreezeStep(s);
         if (fr) return { kind: "freeze", ...fr };
+        const ch = parseChaosStep(s);
+        if (ch) return { kind: "chaos", ...ch };
         const kl = parseKillStep(s);
         if (kl) return { kind: "kill", ...kl };
         const k = parseKeystrokeStep(s);
@@ -2000,6 +2357,16 @@
             fr.mode === "keyboard" ? "keyboard" : fr.mode === "mouse" ? "mouse" : "input";
           return `Freeze ${what} (${fr.duration}s)`;
         }
+        const ch = parseChaosStep(s);
+        if (ch) {
+          const name = CHAOS_LABELS[ch.effect] || ch.effect;
+          if (ch.effect === "volume") {
+            return ch.volumeAction === "mute"
+              ? `Mute (${ch.duration || 0}s)`
+              : `Volume ${ch.volumeAction}`;
+          }
+          return `${name} (${ch.duration}s)`;
+        }
         const kl = parseKillStep(s);
         if (kl) {
           const who = kl.targetMode === "foreground" ? "Active window" : kl.target || "app";
@@ -2094,6 +2461,38 @@
             method: "POST",
             json: { username },
           });
+          const chaosSteps = (rule.steps ?? []).map(parseChaosStep).filter(Boolean);
+          if (chaosSteps.length > 0) {
+            const delay = Math.max(...chaosSteps.map((k) => k.testDelay || k.delay || 0));
+            const labels = chaosSteps.map((k) => CHAOS_LABELS[k.effect] || k.effect).join(", ");
+            const dur = Math.max(...chaosSteps.map((k) => Number(k.duration || 0)));
+            if (delay > 0) {
+              const n = notify(`Testing “${rule.name}”`, {
+                detail: `Running ${labels} in ${Math.ceil(delay)}s...`,
+                kind: "countdown",
+                duration: 0,
+              });
+              n.startCountdown(
+                delay,
+                (left) =>
+                  n.update(`Testing “${rule.name}”`, `Running ${labels} in ${left}s...`, "countdown"),
+                () => {
+                  n.update(
+                    `Triggered ${labels}!`,
+                    dur > 0 ? `Runs for ${dur}s (Ctrl+Alt+F12 to stop)` : `Test fired for “${rule.name}”`,
+                    "success",
+                  );
+                  n.autoDismiss(Math.max(3500, dur * 1000));
+                },
+              );
+              return;
+            }
+            notify(`Triggered ${labels}!`, {
+              detail: dur > 0 ? `Runs for ${dur}s (Ctrl+Alt+F12 to stop)` : `Test fired for “${rule.name}”`,
+              kind: "success",
+            });
+            return;
+          }
           const freezeSteps = (rule.steps ?? []).map(parseFreezeStep).filter(Boolean);
           if (freezeSteps.length > 0) {
             const delay = Math.max(...freezeSteps.map((k) => k.testDelay || k.delay || 0));
@@ -2283,6 +2682,27 @@
         return el("div", { class: "menu-wrap" }, more, menu);
       }
 
+      function stepCategory(s) {
+        if (parseFlashbangStep(s)) return ["flashbang", "Flashbang"];
+        if (parseFreezeStep(s)) return ["freeze", "Freeze"];
+        const ch = parseChaosStep(s);
+        if (ch) return ["chaos", CHAOS_LABELS[ch.effect] || "Chaos"];
+        if (parseKillStep(s)) return ["kill", "Kill"];
+        if (parseKeystrokeStep(s)) return ["keystroke", "Key"];
+        switch (s?.kind) {
+          case "sound":
+            return ["sound", "Sound"];
+          case "media":
+            return ["media", /\.(mp4|webm)(\?|$)/i.test(s.url) ? "Video" : "Image"];
+          case "speak":
+            return ["speak", "Speak"];
+          case "obsScene":
+            return ["obsScene", "OBS"];
+          default:
+            return ["webhook", "Webhook"];
+        }
+      }
+
       function ruleRow(rule) {
         const toggle = el("button", {
           type: "button",
@@ -2292,25 +2712,54 @@
           "aria-label": `${rule.name} enabled`,
         });
         toggle.onclick = () => toggleRule(rule.id);
+        const testBtn = el(
+          "button",
+          {
+            type: "button",
+            class: "btn btn-ghost btn-small quick-test",
+            title: `Test ${rule.name}`,
+            "aria-label": `Test ${rule.name}`,
+          },
+          "▶",
+        );
+        testBtn.onclick = () => testRule(rule);
+        const seen = new Set();
+        const pills = [];
+        for (const s of rule.steps ?? []) {
+          const [cls, lbl] = stepCategory(s);
+          const k = `${cls}:${lbl}`;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          pills.push(el("span", { class: `cat-pill ${cls}` }, lbl));
+          if (pills.length >= 3) break;
+        }
         const open = el(
           "button",
           { type: "button", class: "row-text rule-open", title: "Edit" },
           el("span", { class: "row-title" }, rule.name),
-          el("span", { class: "row-desc" }, summarize(rule)),
+          el("span", { class: "rule-desc-wrap" }, el("span", { class: "row-desc" }, summarize(rule)), ...pills),
         );
         open.onclick = () => openEditor(rule);
         return el(
           "li",
           { class: rule.enabled ? "row rule" : "row rule off" },
           open,
-          el("div", { class: "row-control" }, toggle, moreMenu(rule)),
+          el("div", { class: "row-control" }, testBtn, toggle, moreMenu(rule)),
         );
       }
 
+      let rulesQuery = "";
       function renderRules() {
         closeMenu();
         const rules = ruleSet.rules;
-        $("rules").replaceChildren(...rules.map(ruleRow));
+        const toolbar = $("rules-toolbar");
+        toolbar.hidden = rules.length < 3;
+        const q = rulesQuery.trim().toLowerCase();
+        const shown = q
+          ? rules.filter((r) => `${r.name} ${summarize(r)}`.toLowerCase().includes(q))
+          : rules;
+        $("rules-count").textContent = q ? `${shown.length} / ${rules.length}` : `${rules.length} actions`;
+        $("rules").replaceChildren(...shown.map(ruleRow));
         $("rules").hidden = rules.length === 0;
         $("rules-empty").hidden = !loaded || rules.length > 0;
         $("more-templates").hidden = !loaded || rules.length === 0;
@@ -2479,6 +2928,7 @@
         $("e-form").textContent = "";
         stopSearchPreview();
         stopKeyRecording();
+        loadBridgeMonitors();
         soundSearch = newSoundSearch();
         renderEditor();
         $("editor").showModal();
@@ -2985,7 +3435,23 @@
                       testDelay: 5,
                       delay: 0,
                     }
-                  : kind === "kill"
+                  : kind === "chaos"
+                    ? {
+                        kind,
+                        effect: "invert",
+                        duration: 4,
+                        intensity: 22,
+                        screen: "primary",
+                        sound: true,
+                        banner: true,
+                        text: "",
+                        keys: "w, a, s, d, space",
+                        volumeAction: "mute",
+                        volumeSteps: 8,
+                        testDelay: 5,
+                        delay: 0,
+                      }
+                    : kind === "kill"
                   ? {
                       kind,
                       targetMode: "process",
@@ -3074,13 +3540,15 @@
                   ? flashbangFields(step, i)
                   : step.kind === "freeze"
                     ? freezeFields(step, i)
-                    : step.kind === "kill"
-                      ? killFields(step, i)
-                      : step.kind === "keystroke"
-                        ? keystrokeFields(step, i)
-                        : step.kind === "webhook"
-                          ? webhookFields(step, i)
-                          : sceneFields(step, i);
+                    : step.kind === "chaos"
+                      ? chaosFields(step, i)
+                      : step.kind === "kill"
+                        ? killFields(step, i)
+                        : step.kind === "keystroke"
+                          ? keystrokeFields(step, i)
+                          : step.kind === "webhook"
+                            ? webhookFields(step, i)
+                            : sceneFields(step, i);
         return el("div", { class: "step", "data-index": String(i) }, head, ...body);
       }
 
@@ -3435,14 +3903,8 @@
         const screenSelect = el(
           "select",
           { class: "select", "aria-label": "Monitor", "data-key": `s${i}.fbScreen` },
-          el("option", { value: "all" }, "All monitors"),
-          el("option", { value: "primary" }, "Primary monitor"),
-          el("option", { value: "1" }, "Monitor 1 (leftmost)"),
-          el("option", { value: "2" }, "Monitor 2"),
-          el("option", { value: "3" }, "Monitor 3"),
-          el("option", { value: "4" }, "Monitor 4"),
         );
-        screenSelect.value = step.screen || "all";
+        populateMonitorSelect(screenSelect, step.screen || "all");
         screenSelect.onchange = () => (step.screen = screenSelect.value);
         const screenBox = el(
           "div",
@@ -3529,6 +3991,234 @@
             "p",
             { class: "hint" },
             "My PC screen flashes right over your monitor (click-through, won't steal focus — needs key_bridge.py running and game in Borderless/Windowed Fullscreen). OBS only plays in /overlays/actions.html or /overlays/flashbang.html.",
+          ),
+        ];
+      }
+
+      // ---- pc chaos effect ----
+
+      function chaosFields(step, i) {
+        const effSelect = el(
+          "select",
+          { class: "select", "aria-label": "Chaos effect", "data-key": `s${i}.chEffect` },
+          ...CHAOS_EFFECTS.map(([val, label]) => el("option", { value: val }, label)),
+        );
+        effSelect.value = CHAOS_LABELS[step.effect] ? step.effect : "invert";
+
+        const durBox = field(
+          "Duration (seconds)",
+          numberInput({
+            label: "Duration (seconds)",
+            key: `s${i}.chDuration`,
+            min: "0.5",
+            max: "30",
+            step: "0.5",
+            value: step.duration ?? 4,
+            onChange: (raw) => setNumber(step, "duration", raw),
+          }),
+          `s${i}.chDuration`,
+        );
+
+        const intBox = field(
+          "Drift intensity (px/tick)",
+          numberInput({
+            label: "Drift intensity (px/tick)",
+            key: `s${i}.chIntensity`,
+            min: "5",
+            max: "100",
+            step: "1",
+            value: step.intensity ?? 22,
+            onChange: (raw) => setNumber(step, "intensity", raw),
+          }),
+          `s${i}.chIntensity`,
+        );
+
+        const screenSelect = el("select", {
+          class: "select",
+          "aria-label": "Monitor",
+          "data-key": `s${i}.chScreen`,
+        });
+        populateMonitorSelect(screenSelect, step.screen || "primary");
+        screenSelect.onchange = () => (step.screen = screenSelect.value);
+        const screenBox = el(
+          "div",
+          { class: "fields" },
+          el("label", { class: "field-label" }, "Monitor", screenSelect),
+        );
+
+        const textInput = el("input", {
+          class: "input",
+          maxlength: "200",
+          autocomplete: "off",
+          placeholder: "Optional custom message (supports {nickname})",
+          "aria-label": "Overlay text",
+          "data-key": `s${i}.chText`,
+        });
+        textInput.value = step.text ?? "";
+        textInput.oninput = () => (step.text = textInput.value);
+        const textBox = el(
+          "div",
+          { class: "fields" },
+          el("label", { class: "field-label" }, "On-screen text (optional)", textInput),
+          varChips(textInput),
+        );
+
+        const soundToggle = el("button", {
+          type: "button",
+          role: "switch",
+          class: "switch",
+          "aria-checked": String(step.sound !== false),
+          "aria-label": "Play error sound",
+        });
+        soundToggle.onclick = () => {
+          step.sound = step.sound === false;
+          soundToggle.setAttribute("aria-checked", String(step.sound));
+        };
+        const soundBox = el(
+          "div",
+          { class: "switch-row" },
+          el(
+            "div",
+            { class: "row-text" },
+            el("div", { class: "row-title" }, "Play Windows sound"),
+            el("div", { class: "row-desc" }, "Plays a classic alert sound when the screen effect triggers."),
+          ),
+          soundToggle,
+        );
+
+        const keysInput = el("input", {
+          class: "input mono",
+          autocomplete: "off",
+          spellcheck: "false",
+          placeholder: "w, a, s, d, space",
+          "aria-label": "Random keys pool",
+          "data-key": `s${i}.chKeys`,
+        });
+        keysInput.value = step.keys ?? "w, a, s, d, space";
+        keysInput.oninput = () => (step.keys = keysInput.value);
+        const keysBox = el(
+          "div",
+          { class: "fields" },
+          field("Keys pool (comma-separated)", keysInput, `s${i}.chKeys`),
+        );
+
+        const volSelect = el(
+          "select",
+          { class: "select", "aria-label": "Volume action", "data-key": `s${i}.chVolAction` },
+          el("option", { value: "mute" }, "Mute (auto-unmute after duration)"),
+          el("option", { value: "down" }, "Volume down"),
+          el("option", { value: "up" }, "Volume up"),
+        );
+        volSelect.value = step.volumeAction || "mute";
+        const volStepsBox = field(
+          "Volume steps (1-15)",
+          numberInput({
+            label: "Volume steps",
+            key: `s${i}.chVolSteps`,
+            min: "1",
+            max: "15",
+            step: "1",
+            value: step.volumeSteps ?? 8,
+            onChange: (raw) => setNumber(step, "volumeSteps", raw),
+          }),
+          `s${i}.chVolSteps`,
+        );
+        const volBox = el(
+          "div",
+          { class: "fields" },
+          el("label", { class: "field-label" }, "Volume action", volSelect),
+          volStepsBox,
+        );
+
+        const bannerToggle = el("button", {
+          type: "button",
+          role: "switch",
+          class: "switch",
+          "aria-checked": String(step.banner !== false),
+          "aria-label": "Show countdown banner",
+        });
+        bannerToggle.onclick = () => {
+          step.banner = step.banner === false;
+          bannerToggle.setAttribute("aria-checked", String(step.banner));
+        };
+        const bannerBox = el(
+          "div",
+          { class: "switch-row" },
+          el(
+            "div",
+            { class: "row-text" },
+            el("div", { class: "row-title" }, "Show active countdown banner"),
+            el("div", { class: "row-desc" }, "Top-center click-through badge with remaining seconds."),
+          ),
+          bannerToggle,
+        );
+
+        const syncVisibility = () => {
+          const eff = step.effect || "invert";
+          durBox.hidden = eff === "volume" && step.volumeAction !== "mute";
+          intBox.hidden = eff !== "drift";
+          screenBox.hidden = eff !== "bsod" && eff !== "glitch";
+          textBox.hidden = eff !== "bsod" && eff !== "glitch";
+          soundBox.hidden = eff !== "bsod" && eff !== "glitch";
+          keysBox.hidden = eff !== "randomkey";
+          volBox.hidden = eff !== "volume";
+          volStepsBox.hidden = eff !== "volume" || step.volumeAction === "mute";
+          bannerBox.hidden = eff !== "invert" && eff !== "drift" && eff !== "randomkey";
+        };
+        effSelect.onchange = () => {
+          step.effect = effSelect.value;
+          syncVisibility();
+        };
+        volSelect.onchange = () => {
+          step.volumeAction = volSelect.value;
+          syncVisibility();
+        };
+        syncVisibility();
+
+        return [
+          el("div", { class: "fields" }, el("label", { class: "field-label" }, "Effect", effSelect)),
+          volBox,
+          durBox,
+          intBox,
+          screenBox,
+          textBox,
+          soundBox,
+          keysBox,
+          bannerBox,
+          el(
+            "div",
+            { class: "row-2" },
+            field(
+              "Test delay (seconds)",
+              numberInput({
+                label: "Test delay (seconds)",
+                key: `s${i}.chTestDelay`,
+                min: "0",
+                max: "30",
+                step: "1",
+                value: step.testDelay ?? 5,
+                onChange: (raw) => setNumber(step, "testDelay", raw),
+              }),
+              `s${i}.chTestDelay`,
+            ),
+            field(
+              "Live gift delay (seconds)",
+              numberInput({
+                label: "Live gift delay (seconds)",
+                key: `s${i}.chDelay`,
+                min: "0",
+                max: "30",
+                step: "0.5",
+                value: step.delay ?? 0,
+                onChange: (raw) => setNumber(step, "delay", raw),
+              }),
+              `s${i}.chDelay`,
+            ),
+          ),
+          el(
+            "p",
+            { class: "hint" },
+            "Runs via your local bridge (127.0.0.1:8787/chaos). Press Ctrl + Alt + F12 anytime to stop immediately.",
           ),
         ];
       }
@@ -5001,6 +5691,20 @@
               add(`s${i}.frDelay`, "Enter 0 to 30 seconds.");
             }
             break;
+          case "chaos":
+            if (s.duration !== undefined && s.effect !== "volume" && !inRange(s.duration, 0.5, 30)) {
+              add(`s${i}.chDuration`, "Enter 0.5 to 30 seconds.");
+            }
+            if (s.effect === "drift" && s.intensity !== undefined && !inRange(s.intensity, 5, 100)) {
+              add(`s${i}.chIntensity`, "Enter 5 to 100 px/tick.");
+            }
+            if (s.testDelay !== undefined && !inRange(s.testDelay, 0, 30)) {
+              add(`s${i}.chTestDelay`, "Enter 0 to 30 seconds.");
+            }
+            if (s.delay !== undefined && !inRange(s.delay, 0, 30)) {
+              add(`s${i}.chDelay`, "Enter 0 to 30 seconds.");
+            }
+            break;
           case "kill":
             if (s.targetMode !== "foreground" && !(s.target ?? "").trim()) {
               add(`s${i}.killTarget`, "Enter an executable name like BloodStrike.exe.");
@@ -5148,6 +5852,8 @@
             return flashbangToWebhook(s);
           case "freeze":
             return freezeToWebhook(s);
+          case "chaos":
+            return chaosToWebhook(s);
           case "kill":
             return killToWebhook(s);
           case "keystroke":
@@ -5212,7 +5918,80 @@
       // ---- wiring and start ----
 
       $("overlays-link").href = withToken("/overlays.html#actions");
+      $("control-link").href = withToken("/control.html");
       $("gate-link").href = withToken("/");
+      $("rules-search").oninput = () => {
+        rulesQuery = $("rules-search").value;
+        renderRules();
+      };
+
+      // Live bridge status + Panic Stop bar on Actions page.
+      let abPaused = false;
+      async function pollBridgeBar() {
+        if (document.hidden) return;
+        try {
+          const res = await fetch(`${BRIDGE_BASE}/status`, { cache: "no-store" });
+          if (!res.ok) throw new Error("offline");
+          const data = await res.json();
+          if (Array.isArray(data.monitors)) bridgeMonitors = data.monitors;
+          abPaused = Boolean(data.paused);
+          $("ab-pause").disabled = false;
+          $("ab-panic").disabled = false;
+          $("ab-pause").setAttribute("aria-checked", String(abPaused));
+          $("ab-pause-label").textContent = abPaused ? "Paused" : "Pause";
+          $("ab-conn").className = abPaused ? "bridge-pill warn" : "bridge-pill ok";
+          $("ab-conn-text").textContent = abPaused ? "Bridge Paused" : "Bridge Online";
+          const adminEl = $("ab-admin");
+          adminEl.hidden = false;
+          adminEl.className = data.isAdmin ? "bridge-pill ok" : "bridge-pill warn";
+          adminEl.textContent = data.isAdmin ? "Admin" : "Standard User";
+          const active = data.active || {};
+          const running = [
+            active.keyboardFreeze > 0 ? `KB ${active.keyboardFreeze}s` : "",
+            active.mouseFreeze > 0 ? `Mouse ${active.mouseFreeze}s` : "",
+            active.mouseInvert > 0 ? `Invert ${active.mouseInvert}s` : "",
+            active.mouseDrift > 0 ? `Drift ${active.mouseDrift}s` : "",
+            active.randomKey > 0 ? `WASD ${active.randomKey}s` : "",
+            active.bsod > 0 ? `BSOD ${active.bsod}s` : "",
+            active.glitch > 0 ? `Glitch ${active.glitch}s` : "",
+            active.flashQueue > 0 ? `Flash ×${active.flashQueue}` : "",
+          ].filter(Boolean);
+          $("ab-active").textContent = running.length ? running.join(" · ") : "";
+        } catch {
+          $("ab-conn").className = "bridge-pill err";
+          $("ab-conn-text").textContent = "Bridge Offline";
+          $("ab-admin").hidden = true;
+          $("ab-active").textContent = "";
+          $("ab-pause").disabled = true;
+          $("ab-panic").disabled = true;
+        }
+      }
+      $("ab-pause").onclick = async () => {
+        try {
+          const res = await fetch(`${BRIDGE_BASE}/pause`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ paused: !abPaused }),
+          });
+          const data = await res.json();
+          toast(data.paused ? "Chaos paused" : "Chaos resumed");
+          pollBridgeBar();
+        } catch {
+          toast("Couldn't reach local bridge.", { error: true });
+        }
+      };
+      $("ab-panic").onclick = async () => {
+        try {
+          await fetch(`${BRIDGE_BASE}/panic`, { method: "POST" });
+          toast("PANIC STOP — all active effects stopped!");
+          pollBridgeBar();
+        } catch {
+          toast("Couldn't reach local bridge.", { error: true });
+        }
+      };
+      pollBridgeBar();
+      setInterval(pollBridgeBar, 2000);
+      document.addEventListener("visibilitychange", pollBridgeBar);
 
       $("editor-form").onsubmit = saveEditor;
       $("editor").addEventListener("cancel", (e) => {

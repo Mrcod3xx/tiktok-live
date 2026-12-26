@@ -103,6 +103,7 @@ export const INVALID_USERNAME =
 export const NAV = Object.freeze([
   { id: "dashboard", label: "Dashboard", href: "/", icon: "dashboard" },
   { id: "actions", label: "Actions", href: "/actions.html", icon: "actions" },
+  { id: "control", label: "PC Control", href: "/control.html", icon: "control" },
   { id: "media", label: "Media", href: "/media.html", icon: "media" },
   { id: "viewers", label: "Viewers", href: "/viewers.html", icon: "viewers" },
   { id: "overlays", label: "Overlays", href: "/overlays.html", icon: "overlays" },
@@ -227,6 +228,10 @@ const SVG_ICONS = {
     ["rect", { x: 14, y: 14, width: 7, height: 7, rx: 1.5 }],
   ],
   actions: [["path", { d: "M13 2 4 14h7l-1 8 9-12h-7l1-8z" }]],
+  control: [
+    ["rect", { x: 2, y: 6, width: 20, height: 12, rx: 3 }],
+    ["path", { d: "M6 12h4M8 10v4M15 11h.01M18 13h.01" }],
+  ],
   overlays: [
     ["rect", { x: 2, y: 3, width: 20, height: 14, rx: 2 }],
     ["path", { d: "M8 21h8M12 17v4" }],

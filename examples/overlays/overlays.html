@@ -763,6 +763,87 @@
                 ]
               : [],
         },
+        chaosHud: {
+          name: "Chaos HUD",
+          path: "/overlays/chaos-hud.html",
+          desc: "Shows active viewer-triggered PC chaos events with countdown bars and combo counts.",
+          sections: [
+            {
+              title: "Layout",
+              rows: [
+                {
+                  kind: "select",
+                  key: "pos",
+                  param: "pos",
+                  title: "Corner position",
+                  desc: "Where active chaos cards stack on your stream.",
+                  def: "top-right",
+                  options: [
+                    ["top-right", "Top right"],
+                    ["top-left", "Top left"],
+                    ["bottom-right", "Bottom right"],
+                    ["bottom-left", "Bottom left"],
+                  ],
+                },
+                {
+                  kind: "number",
+                  key: "max",
+                  param: "max",
+                  title: "Max visible cards",
+                  desc: "How many chaos cards can stack at the same time.",
+                  def: 4,
+                  min: 1,
+                  max: 8,
+                },
+                {
+                  kind: "switch",
+                  key: "all",
+                  param: "all",
+                  title: "Show all actions",
+                  desc: "Turn off to show only PC chaos, flashbang, freeze, keystroke, and taskkill actions.",
+                  def: true,
+                },
+              ],
+            },
+          ],
+          extra: (_values, { preview }) => (preview ? [["demo", "1"]] : []),
+        },
+        flashbang: {
+          name: "Flashbang",
+          path: "/overlays/flashbang.html",
+          desc: "Full-screen flash overlay for viewers (OBS only or Both mode).",
+          idle: "Triggers when a Flashbang action set to OBS only or Both fires.",
+          sections: [
+            {
+              title: "Flashbang",
+              rows: [
+                {
+                  kind: "switch",
+                  key: "sound",
+                  param: "sound",
+                  title: "Play bang + ear-ring sound",
+                  desc: "Synthesized sound played inside OBS (tick Control audio via OBS).",
+                  def: true,
+                },
+                {
+                  kind: "switch",
+                  key: "text",
+                  param: "text",
+                  title: "Show caption text",
+                  desc: "Displays the FLASHBANGED caption across the flash.",
+                  def: true,
+                },
+              ],
+            },
+          ],
+          extra: (_values, { preview }) =>
+            preview
+              ? [
+                  ["demo", "1"],
+                  ["sound", "0"],
+                ]
+              : [],
+        },
       };
 
       const TEST_USER = {

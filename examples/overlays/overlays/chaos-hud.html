@@ -1,0 +1,452 @@
+<!doctype html>
+<!--
+  Chaos HUD overlay: displays active viewer-triggered PC chaos events on stream
+  with live depleting countdown bars and stacked combo badges (x2, x3...).
+
+  Add as an OBS Browser Source (1920x1080):
+    http://127.0.0.1:8080/overlays/chaos-hud.html?username=YOURNAME
+
+  Options:
+    &pos=top-right | top-left | bottom-right | bottom-left   (default top-right)
+    &max=4        max cards visible at once (1 to 8)
+    &scale=1      UI scale (0.5 to 2)
+    &all=1        show every action (default 1; set 0 for PC/chaos actions only)
+    &demo=1       show sample animated cards for previews
+    &token=…      if the server requires one
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>tiklive chaos hud</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      #hud {
+        position: fixed;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        width: 390px;
+        padding: 36px;
+        pointer-events: none;
+        transform: scale(var(--hud-scale, 1));
+      }
+      #hud.top-right {
+        top: 0;
+        right: 0;
+        transform-origin: top right;
+        align-items: flex-end;
+      }
+      #hud.top-left {
+        top: 0;
+        left: 0;
+        transform-origin: top left;
+        align-items: flex-start;
+      }
+      #hud.bottom-right {
+        bottom: 0;
+        right: 0;
+        transform-origin: bottom right;
+        flex-direction: column-reverse;
+        align-items: flex-end;
+      }
+      #hud.bottom-left {
+        bottom: 0;
+        left: 0;
+        transform-origin: bottom left;
+        flex-direction: column-reverse;
+        align-items: flex-start;
+      }
+
+      .card {
+        position: relative;
+        width: 100%;
+        overflow: hidden;
+        padding: 14px 16px 17px;
+        border-radius: 14px;
+        background: rgba(14, 15, 22, 0.88);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(10px);
+        color: #f4f4f8;
+        --bar: #ff4f8b;
+        animation: card-in 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .card.leaving {
+        animation: card-out 0.22s ease-in forwards;
+      }
+      .card.flashbang {
+        --bar: #f59e0b;
+      }
+      .card.freeze {
+        --bar: #ef4444;
+      }
+      .card.chaos {
+        --bar: #a855f7;
+      }
+      .card.spin,
+      .card.key {
+        --bar: #3b82f6;
+      }
+      .card.kill {
+        --bar: #f43f5e;
+      }
+      .card.action {
+        --bar: #10b981;
+      }
+      .card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 8px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--bar) 22%, transparent);
+        border: 1px solid color-mix(in srgb, var(--bar) 55%, transparent);
+        color: var(--bar);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .combo {
+        display: inline-flex;
+        align-items: center;
+        height: 22px;
+        padding: 0 8px;
+        border-radius: 999px;
+        background: var(--bar);
+        color: #0b0c12;
+        font-size: 12px;
+        font-weight: 900;
+        font-variant-numeric: tabular-nums;
+      }
+      .title {
+        font-size: 20px;
+        font-weight: 800;
+        line-height: 1.2;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 4px;
+        color: rgba(233, 233, 241, 0.72);
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .time-left {
+        font-variant-numeric: tabular-nums;
+        color: #fff;
+      }
+      .bar {
+        position: absolute;
+        inset: auto 0 0 0;
+        height: 4px;
+        background: var(--bar);
+        transform-origin: left center;
+      }
+
+      @keyframes card-in {
+        from {
+          opacity: 0;
+          transform: translateX(28px) scale(0.94);
+        }
+      }
+      #hud.top-left .card,
+      #hud.bottom-left .card {
+        animation-name: card-in-left;
+      }
+      @keyframes card-in-left {
+        from {
+          opacity: 0;
+          transform: translateX(-28px) scale(0.94);
+        }
+      }
+      @keyframes card-out {
+        to {
+          opacity: 0;
+          transform: scale(0.94);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .card,
+        .card.leaving {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="hud" class="top-right"></div>
+    <script type="module">
+      import { TikLive } from "/tiklive.js";
+
+      const params = new URLSearchParams(location.search);
+      const validPos = new Set(["top-right", "top-left", "bottom-right", "bottom-left"]);
+      const pos = validPos.has(params.get("pos")) ? params.get("pos") : "top-right";
+      const maxCards = Math.min(8, Math.max(1, Math.floor(Number(params.get("max")) || 4)));
+      const scale = Math.min(2, Math.max(0.5, Number(params.get("scale")) || 1));
+      const showAll = params.get("all") !== "0";
+
+      const hud = document.getElementById("hud");
+      hud.className = pos;
+      hud.style.setProperty("--hud-scale", String(scale));
+
+      const CHAOS_NAMES = {
+        invert: "Mouse Inverted",
+        drift: "Drunk Mouse",
+        bsod: "Fake BSOD",
+        glitch: "Screen Glitch",
+        randomkey: "Random Keys",
+        volume: "Volume Troll",
+      };
+
+      const cards = new Map(); // groupKey -> { el, count, endAt, durMs, timer, interval }
+
+      function describeAction(action) {
+        const steps = Array.isArray(action?.steps) ? action.steps : [];
+        let best = null;
+        for (const step of steps) {
+          if (!step) continue;
+          if (step.kind === "webhook") {
+            let url;
+            try {
+              url = new URL(String(step.url || ""), location.origin);
+            } catch {
+              continue;
+            }
+            const path = url.pathname.toLowerCase();
+            if (path.endsWith("/flashbang") || url.searchParams.get("type") === "flashbang") {
+              const hold = Number(url.searchParams.get("hold") || 1);
+              const fade = Number(url.searchParams.get("fade") || 2.5);
+              best = {
+                cat: "flashbang",
+                badge: "Flashbang",
+                title: action.ruleName || "Flashbang!",
+                sec: Math.max(1.2, hold + fade),
+                isChaos: true,
+              };
+              break;
+            }
+            if (path.endsWith("/freeze")) {
+              try {
+                const body = JSON.parse(step.body || "{}");
+                const mode = String(body.mode || "both").toLowerCase();
+                const label =
+                  mode === "mouse" ? "Mouse Frozen" : mode === "keyboard" ? "Keyboard Frozen" : "Input Frozen";
+                best = {
+                  cat: "freeze",
+                  badge: "Freeze",
+                  title: action.ruleName || label,
+                  sec: Math.max(1, Number(body.duration) || 3),
+                  isChaos: true,
+                };
+                break;
+              } catch {}
+            }
+            if (path.endsWith("/chaos")) {
+              try {
+                const body = JSON.parse(step.body || "{}");
+                const eff = String(body.effect || "").toLowerCase();
+                best = {
+                  cat: "chaos",
+                  badge: "Chaos",
+                  title: action.ruleName || CHAOS_NAMES[eff] || "PC Chaos",
+                  sec: Math.max(1.5, Number(body.duration) || 4),
+                  isChaos: true,
+                };
+                break;
+              } catch {}
+            }
+            if (path.endsWith("/kill")) {
+              try {
+                const body = JSON.parse(step.body || "{}");
+                const tgt = body.target || "App";
+                best = {
+                  cat: "kill",
+                  badge: "Taskkill",
+                  title: action.ruleName || `Closed ${tgt}`,
+                  sec: 4,
+                  isChaos: true,
+                };
+                break;
+              } catch {}
+            }
+            if (path.endsWith("/key")) {
+              try {
+                const body = JSON.parse(step.body || "{}");
+                const keys = Array.isArray(body.keys)
+                  ? body.keys
+                  : typeof body.key === "string"
+                    ? [body.key]
+                    : [];
+                const isSpin = keys.some((k) => k === "spin" || k === "spin_left");
+                const sec = isSpin
+                  ? Math.max(1.5, Number(body.spinDuration) || 2)
+                  : Math.max(1.5, (Number(body.hold) || 0.2) * (Number(body.count) || 1) + 1.2);
+                best = {
+                  cat: isSpin ? "spin" : "key",
+                  badge: isSpin ? "Spin" : "Keystroke",
+                  title: action.ruleName || keys.join(" + ").toUpperCase() || "Keystroke",
+                  sec,
+                  isChaos: true,
+                };
+                break;
+              } catch {}
+            }
+          }
+        }
+        if (best) return best;
+        if (!showAll) return null;
+        return {
+          cat: "action",
+          badge: "Action",
+          title: action?.ruleName || "Action fired",
+          sec: 4,
+          isChaos: false,
+        };
+      }
+
+      function removeCard(key) {
+        const entry = cards.get(key);
+        if (!entry) return;
+        cards.delete(key);
+        clearTimeout(entry.timer);
+        clearInterval(entry.interval);
+        entry.el.classList.add("leaving");
+        setTimeout(() => entry.el.remove(), 220);
+      }
+
+      function pushCard(info, who) {
+        const key = `${info.cat}|${info.title}`;
+        const existing = cards.get(key);
+        const now = Date.now();
+        const durMs = Math.max(1200, Math.round(info.sec * 1000));
+
+        if (existing) {
+          existing.count += 1;
+          existing.durMs = durMs;
+          existing.endAt = now + durMs;
+          existing.comboEl.textContent = `×${existing.count}`;
+          existing.comboEl.hidden = false;
+          if (who) existing.whoEl.textContent = `by ${who}`;
+          existing.barEl.style.transition = "none";
+          existing.barEl.style.transform = "scaleX(1)";
+          void existing.barEl.offsetWidth;
+          existing.barEl.style.transition = `transform ${durMs}ms linear`;
+          existing.barEl.style.transform = "scaleX(0)";
+          clearTimeout(existing.timer);
+          existing.timer = setTimeout(() => removeCard(key), durMs);
+          return;
+        }
+
+        while (cards.size >= maxCards) {
+          const oldestKey = cards.keys().next().value;
+          removeCard(oldestKey);
+        }
+
+        const elCard = document.createElement("div");
+        elCard.className = `card ${info.cat}`;
+
+        const top = document.createElement("div");
+        top.className = "card-top";
+        const badgeEl = document.createElement("span");
+        badgeEl.className = "badge";
+        badgeEl.textContent = info.badge;
+        const comboEl = document.createElement("span");
+        comboEl.className = "combo";
+        comboEl.textContent = "×1";
+        comboEl.hidden = true;
+        top.append(badgeEl, comboEl);
+
+        const titleEl = document.createElement("div");
+        titleEl.className = "title";
+        titleEl.textContent = info.title;
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        const whoEl = document.createElement("span");
+        whoEl.textContent = who ? `by ${who}` : "LIVE";
+        const timeEl = document.createElement("span");
+        timeEl.className = "time-left";
+        timeEl.textContent = `${info.sec.toFixed(1)}s`;
+        meta.append(whoEl, timeEl);
+
+        const barEl = document.createElement("div");
+        barEl.className = "bar";
+        barEl.style.transform = "scaleX(1)";
+
+        elCard.append(top, titleEl, meta, barEl);
+        hud.append(elCard);
+
+        const entry = {
+          el: elCard,
+          comboEl,
+          whoEl,
+          timeEl,
+          barEl,
+          count: 1,
+          durMs,
+          endAt: now + durMs,
+          timer: null,
+          interval: null,
+        };
+        cards.set(key, entry);
+
+        requestAnimationFrame(() => {
+          barEl.style.transition = `transform ${durMs}ms linear`;
+          barEl.style.transform = "scaleX(0)";
+        });
+
+        entry.interval = setInterval(() => {
+          const left = Math.max(0, (entry.endAt - Date.now()) / 1000);
+          entry.timeEl.textContent = `${left.toFixed(1)}s`;
+        }, 100);
+        entry.timer = setTimeout(() => removeCard(key), durMs);
+      }
+
+      const client = new TikLive({ events: [], actions: true });
+      client.on("action", (action) => {
+        const info = describeAction(action);
+        if (!info) return;
+        const who = action?.user?.nickname || action?.user?.uniqueId || "";
+        pushCard(info, who);
+      });
+
+      if (params.get("demo") === "1") {
+        const seedDemo = () => {
+          pushCard({ cat: "flashbang", badge: "Flashbang", title: "Rose Flashbang", sec: 6 }, "DemoViewer");
+          pushCard({ cat: "chaos", badge: "Chaos", title: "Mouse Inverted", sec: 8 }, "Alex");
+          pushCard({ cat: "spin", badge: "Spin", title: "Helicopter Spin", sec: 10 }, "Sam");
+        };
+        seedDemo();
+        setInterval(() => {
+          if (cards.size === 0) seedDemo();
+        }, 1200);
+      }
+    </script>
+  </body>
+</html>

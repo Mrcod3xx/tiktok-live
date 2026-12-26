@@ -133,13 +133,16 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks, tests and workflow.
 
 ## Custom Local Extensions (Windows)
 
-This fork extends upstream `tiklive` with local Windows streamer interactions powered by [bridge/key_bridge.py](bridge/key_bridge.py) (localhost-only, `http://127.0.0.1:8787`, Python standard library — no extra packages needed):
+This fork extends upstream `tiklive` into a full **Chaos Studio** powered by [bridge/key_bridge.py](bridge/key_bridge.py) (v2.0, localhost-only at `http://127.0.0.1:8787`, Python standard library — no extra packages needed):
 
+- **PC Control Center** ([`/control.html`](examples/overlays/control.html)): live bridge & Admin status, monitor list, **Pause Chaos** toggle, **PANIC STOP** button (`Ctrl + Alt + F12`), live Active Effects countdowns, Quick-Fire Test Deck, 1-click Chaos Presets installer, and Live Bridge Activity Log.
 - **Keystroke / Mouse step** (`POST /key`): send keyboard keys, combos (`mode: "combo"` or `"sequence"`), left/right/middle mouse clicks, and relative mouse helicopter spin (`spin` / `spin_left`).
-- **Flashbang step** (`GET`/`POST /flashbang` + [examples/overlays/overlays/flashbang.html](examples/overlays/overlays/flashbang.html)): full-screen flash with synthesized bang + ear-ring sound, FIFO combo queueing, color/timing/caption options, target toggle (`My PC screen`, `OBS only`, or `Both`), and monitor picker.
+- **Flashbang step** (`GET`/`POST /flashbang` + [examples/overlays/overlays/flashbang.html](examples/overlays/overlays/flashbang.html)): full-screen flash with synthesized bang + ear-ring sound, FIFO combo queueing, color/timing/caption options, target toggle (`My PC screen`, `OBS only`, or `Both`), and live monitor picker.
 - **Freeze input step** (`POST /freeze`, `/unfreeze`): temporarily lock keyboard, mouse, or both with stacking duration (up to 60 s), optional countdown banner, and **`Ctrl + Alt + F12`** emergency unlock.
+- **PC Chaos step** (`POST /chaos`): **Mouse Invert**, **Drunk Mouse (random drift)**, **Fake Blue Screen (BSOD)**, **Screen Glitch (scanlines)**, **Random Movement (WASD)**, and **Volume Troll** (mute with auto-unmute, volume down/up).
 - **Close / Kill app step** (`POST /kill`, `GET /processes`): close a chosen running app/game (`.exe` or active window) via Windows `taskkill`, with critical system processes protected.
-- **High-visibility Notifications**: top-right toast stack rendered above open dialogs with live test countdown bars.
+- **Chaos HUD OBS Overlay** ([examples/overlays/overlays/chaos-hud.html](examples/overlays/overlays/chaos-hud.html)): transparent `1920×1080` overlay showing active chaos events with depleting countdown bars and combo badges (`×2`, `×3`, …), registered alongside **Flashbang** in **Overlays**.
+- **Actions UI Polish**: live Bridge Status & Panic Stop bar, search/filter toolbar, color-coded step category pills, 1-click `▶` Test buttons, live monitor dropdowns, and top-right notifications with live test countdown bars.
 - **`ttwid` Cookie Fallback**: [packages/core/src/TikTokWeb.ts](packages/core/src/TikTokWeb.ts) falls back to `https://www.tiktok.com/live` and `https://www.tiktok.com/explore` when the homepage returns no `ttwid` cookie.
 
 Launch both the server (`127.0.0.1:8080`) and bridge (`127.0.0.1:8787`) together with [Start-TikLive.bat](Start-TikLive.bat) (right-click → **Run as administrator** if interacting with elevated games).

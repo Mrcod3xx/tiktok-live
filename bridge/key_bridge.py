@@ -15,6 +15,7 @@ Examples:
 
 from __future__ import annotations
 
+import collections
 import ctypes
 from ctypes import wintypes
 from datetime import datetime
@@ -38,6 +39,7 @@ import winsound
 
 HOST = "127.0.0.1"
 PORT = 8787
+BRIDGE_VERSION = "2.0"
 DEFAULT_HOLD = 0.15
 DEFAULT_GAP = 0.08
 MAX_HOLD = 10.0
@@ -113,9 +115,92 @@ SM_CXVIRTUALSCREEN = 78
 SM_CYVIRTUALSCREEN = 79
 
 FLASH_QUEUE: queue.Queue[dict[str, object]] = queue.Queue()
+FX_QUEUE: queue.Queue[dict[str, object]] = queue.Queue()
 MAX_FLASH_QUEUE = 20
+MAX_FX_QUEUE = 10
 FLASH_GAP_SEC = 0.15
 FLASH_THREAD_STARTED = False
+
+LOG_LOCK = threading.Lock()
+BRIDGE_LOGS: collections.deque[dict[str, object]] = collections.deque(maxlen=80)
+LOG_SEQ = 0
+
+STATE_LOCK = threading.Lock()
+PAUSED = False
+PANIC_GEN = 0
+
+WM_MOUSEMOVE = 0x0200
+MAX_CHAOS_DURATION = 30.0
+MIN_CHAOS_DURATION = 0.5
+GLITCH_COLORS = ("#000000", "#00f0ff", "#ff0066", "#ffffff", "#1a1a2e")
+
+
+def is_admin() -> bool:
+    try:
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+def log_event(kind: str, message: str) -> None:
+    global LOG_SEQ
+    stamp = datetime.now().strftime("%H:%M:%S")
+    print(f"[{stamp}] {message}", flush=True)
+    with LOG_LOCK:
+        LOG_SEQ += 1
+        BRIDGE_LOGS.appendleft({"id": LOG_SEQ, "time": stamp, "kind": kind, "message": message})
+
+
+def get_logs() -> list[dict[str, object]]:
+    with LOG_LOCK:
+        return list(BRIDGE_LOGS)
+
+
+def clear_logs() -> None:
+    with LOG_LOCK:
+        BRIDGE_LOGS.clear()
+
+
+def get_panic_gen() -> int:
+    with STATE_LOCK:
+        return PANIC_GEN
+
+
+def is_paused() -> bool:
+    with STATE_LOCK:
+        return PAUSED
+
+
+def set_paused(value: bool) -> bool:
+    global PAUSED
+    with STATE_LOCK:
+        PAUSED = bool(value)
+        current = PAUSED
+    log_event("status", "Chaos PAUSED" if current else "Chaos RESUMED")
+    return current
+
+
+def _sleep_unless_panic(seconds: float, my_gen: int) -> bool:
+    """Sleep up to `seconds`, returning False immediately if PANIC_GEN changes."""
+    if seconds <= 0:
+        return get_panic_gen() == my_gen
+    end_at = time.monotonic() + seconds
+    while True:
+        if get_panic_gen() != my_gen:
+            return False
+        remaining = end_at - time.monotonic()
+        if remaining <= 0:
+            return True
+        time.sleep(min(0.05, remaining))
+
+
+def _drain_queue(q: queue.Queue[dict[str, object]]) -> None:
+    while True:
+        try:
+            q.get_nowait()
+        except queue.Empty:
+            break
+
 
 # --- Low-level input freeze (WH_KEYBOARD_LL / WH_MOUSE_LL) ---
 
@@ -139,6 +224,16 @@ FREEZE_STATE: dict[str, object] = {
     "banner": True,
     "label": "",
     "active": False,
+}
+CHAOS_STATE: dict[str, object] = {
+    "invert_until": 0.0,
+    "invert_last_pt": None,
+    "drift_until": 0.0,
+    "randomkey_until": 0.0,
+    "bsod_until": 0.0,
+    "glitch_until": 0.0,
+    "chaos_label": "",
+    "chaos_banner": True,
 }
 FREEZE_HOOK_THREAD: threading.Thread | None = None
 FREEZE_THREAD_ID = 0
@@ -309,6 +404,81 @@ def _flash_gui_loop() -> None:
     banner.withdraw()
     banner_ready = {"done": False, "shown": False}
 
+    # Dedicated click-through window for Fake BSOD and Screen Glitch effects.
+    fx_win = tk.Toplevel(root)
+    fx_win.overrideredirect(True)
+    fx_win.attributes("-topmost", True)
+    fx_win.attributes("-alpha", 1.0)
+    fx_win.configure(bg="#0078d7")
+    fx_win.withdraw()
+
+    bsod_frame = tk.Frame(fx_win, bg="#0078d7")
+    bsod_inner = tk.Frame(bsod_frame, bg="#0078d7")
+    bsod_inner.place(relx=0.1, rely=0.18, relwidth=0.8)
+    tk.Label(
+        bsod_inner,
+        text=":(",
+        bg="#0078d7",
+        fg="#ffffff",
+        font=("Segoe UI", 108),
+        anchor="w",
+    ).pack(anchor="w", pady=(0, 12))
+    bsod_headline = tk.Label(
+        bsod_inner,
+        text="Your PC ran into a problem caused by TikTok LIVE.",
+        bg="#0078d7",
+        fg="#ffffff",
+        font=("Segoe UI", 26),
+        anchor="w",
+        justify="left",
+        wraplength=1100,
+    )
+    bsod_headline.pack(anchor="w", pady=(0, 18))
+    bsod_pct = tk.Label(
+        bsod_inner,
+        text="0% complete",
+        bg="#0078d7",
+        fg="#ffffff",
+        font=("Segoe UI", 22),
+        anchor="w",
+    )
+    bsod_pct.pack(anchor="w", pady=(0, 24))
+    bsod_sub = tk.Label(
+        bsod_inner,
+        text="STOP CODE: TIKLIVE_CHAOS_OVERLOAD",
+        bg="#0078d7",
+        fg="#e5f2ff",
+        font=("Segoe UI", 15, "bold"),
+        anchor="w",
+    )
+    bsod_sub.pack(anchor="w", pady=(0, 10))
+    bsod_hint = tk.Label(
+        bsod_inner,
+        text="Fake screen — auto-closes in 4.0s · Ctrl+Alt+F12 to dismiss",
+        bg="#0078d7",
+        fg="#cfe7ff",
+        font=("Segoe UI", 13),
+        anchor="w",
+    )
+    bsod_hint.pack(anchor="w")
+
+    glitch_canvas = tk.Canvas(fx_win, bg="#05050a", highlightthickness=0, bd=0)
+
+    fx_state: dict[str, object] = {
+        "active": False,
+        "kind": "",
+        "end_at": 0.0,
+        "start_at": 0.0,
+        "duration": 3.0,
+        "last_draw": 0.0,
+        "width": 1920,
+        "height": 1080,
+        "text": "",
+        "hwnd_ready": False,
+    }
+    rng = random.Random()
+    last_panic_gen = {"val": get_panic_gen()}
+
     state: dict[str, object] = {
         "active": False,
         "hold_end": 0.0,
@@ -317,6 +487,119 @@ def _flash_gui_loop() -> None:
         "next_allowed_at": 0.0,
         "hwnd_ready": False,
     }
+
+    def start_fx(cfg: dict[str, object]) -> None:
+        kind = str(cfg["kind"])
+        duration = float(cfg["duration"])
+        screen = str(cfg.get("screen") or "primary").strip().lower()
+        text = str(cfg.get("text") or "").strip()
+        viewer = str(cfg.get("viewer") or "").strip()
+        sound = bool(cfg.get("sound", True))
+
+        vx, vy, vw, vh = resolve_monitor_rect(screen, root)
+        fx_win.geometry(f"{vw}x{vh}+{vx}+{vy}")
+        bsod_frame.pack_forget()
+        glitch_canvas.pack_forget()
+
+        now = time.monotonic()
+        fx_state["active"] = True
+        fx_state["kind"] = kind
+        fx_state["start_at"] = now
+        fx_state["end_at"] = now + duration
+        fx_state["duration"] = max(0.2, duration)
+        fx_state["last_draw"] = 0.0
+        fx_state["width"] = vw
+        fx_state["height"] = vh
+
+        if kind == "bsod":
+            fx_win.configure(bg="#0078d7")
+            fx_win.attributes("-alpha", 1.0)
+            headline = text or "Your PC ran into a problem caused by TikTok LIVE."
+            if viewer and not text:
+                headline += f"\nTriggered by {viewer}."
+            bsod_headline.configure(text=headline, wraplength=max(400, int(vw * 0.78)))
+            bsod_pct.configure(text="0% complete")
+            bsod_sub.configure(
+                text=f"STOP CODE: TIKLIVE_CHAOS_OVERLOAD{(' · ' + viewer.upper()) if viewer else ''}"
+            )
+            bsod_hint.configure(
+                text=f"Fake screen — auto-closes in {duration:.1f}s · Ctrl+Alt+F12 to dismiss"
+            )
+            bsod_frame.pack(expand=True, fill="both")
+            fx_state["text"] = headline
+            if sound:
+                try:
+                    winsound.MessageBeep(winsound.MB_ICONHAND)
+                except Exception:
+                    pass
+            with FREEZE_LOCK:
+                CHAOS_STATE["bsod_until"] = now + duration
+                CHAOS_STATE["glitch_until"] = 0.0
+        else:
+            fx_win.configure(bg="#05050a")
+            fx_win.attributes("-alpha", 0.68)
+            glitch_canvas.configure(width=vw, height=vh)
+            glitch_canvas.pack(expand=True, fill="both")
+            fx_state["text"] = text or (f"SIGNAL CORRUPTED · {viewer}" if viewer else "SIGNAL CORRUPTED")
+            if sound:
+                try:
+                    winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+                except Exception:
+                    pass
+            with FREEZE_LOCK:
+                CHAOS_STATE["glitch_until"] = now + duration
+                CHAOS_STATE["bsod_until"] = 0.0
+
+        fx_win.deiconify()
+        fx_win.update_idletasks()
+        hwnd = user32.GetParent(fx_win.winfo_id()) or fx_win.winfo_id()
+        if not fx_state["hwnd_ready"]:
+            _apply_clickthrough(hwnd)
+            fx_state["hwnd_ready"] = True
+        user32.SetWindowPos(hwnd, HWND_TOPMOST, vx, vy, vw, vh, SWP_NOACTIVATE)
+        fx_win.attributes("-topmost", True)
+
+    def draw_glitch(now: float) -> None:
+        if now - float(fx_state["last_draw"]) < 0.11:
+            return
+        fx_state["last_draw"] = now
+        vw = int(fx_state["width"])
+        vh = int(fx_state["height"])
+        glitch_canvas.delete("all")
+        for _ in range(18):
+            y = rng.randint(0, max(1, vh - 8))
+            h = rng.randint(6, max(12, vh // 14))
+            x = rng.randint(-80, max(1, vw // 3))
+            w = rng.randint(max(120, vw // 4), vw + 120)
+            col = rng.choice(GLITCH_COLORS)
+            glitch_canvas.create_rectangle(x, y, x + w, y + h, fill=col, outline="")
+        for _ in range(12):
+            y = rng.randint(0, max(1, vh - 2))
+            glitch_canvas.create_rectangle(0, y, vw, y + 2, fill="#00f0ff" if rng.random() < 0.5 else "#ff0066", outline="")
+        jitter_x = rng.randint(-14, 14)
+        jitter_y = rng.randint(-10, 10)
+        label_text = str(fx_state["text"])
+        glitch_canvas.create_text(
+            vw // 2 + jitter_x + 4,
+            vh // 2 + jitter_y,
+            text=label_text,
+            fill="#ff0066",
+            font=("Consolas", 44, "bold"),
+        )
+        glitch_canvas.create_text(
+            vw // 2 + jitter_x - 4,
+            vh // 2 + jitter_y,
+            text=label_text,
+            fill="#00f0ff",
+            font=("Consolas", 44, "bold"),
+        )
+        glitch_canvas.create_text(
+            vw // 2 + jitter_x,
+            vh // 2 + jitter_y,
+            text=label_text,
+            fill="#ffffff",
+            font=("Consolas", 44, "bold"),
+        )
 
     def start_flash(cfg: dict[str, object]) -> None:
         color = str(cfg["color"])
@@ -365,6 +648,29 @@ def _flash_gui_loop() -> None:
             ).start()
 
     def tick() -> None:
+        cur_panic = get_panic_gen()
+        if cur_panic != last_panic_gen["val"]:
+            last_panic_gen["val"] = cur_panic
+            _drain_queue(FLASH_QUEUE)
+            _drain_queue(FX_QUEUE)
+            if state["active"]:
+                win.attributes("-alpha", 0.0)
+                win.withdraw()
+                state["active"] = False
+            state["next_allowed_at"] = 0.0
+            if fx_state["active"]:
+                fx_win.withdraw()
+                bsod_frame.pack_forget()
+                glitch_canvas.pack_forget()
+                fx_state["active"] = False
+            if banner_ready["shown"]:
+                banner.withdraw()
+                banner_ready["shown"] = False
+            try:
+                winsound.PlaySound(None, 0)
+            except Exception:
+                pass
+
         now = time.monotonic()
         if state["active"]:
             hold_end = float(state["hold_end"])
@@ -387,33 +693,82 @@ def _flash_gui_loop() -> None:
             if next_cfg is not None:
                 start_flash(next_cfg)
 
-        # Update freeze countdown badge
+        # Fake BSOD / Screen Glitch window update
+        if fx_state["active"]:
+            end_at = float(fx_state["end_at"])
+            if now >= end_at:
+                fx_win.withdraw()
+                bsod_frame.pack_forget()
+                glitch_canvas.pack_forget()
+                fx_state["active"] = False
+                with FREEZE_LOCK:
+                    CHAOS_STATE["bsod_until"] = 0.0
+                    CHAOS_STATE["glitch_until"] = 0.0
+            elif fx_state["kind"] == "bsod":
+                rem = max(0.0, end_at - now)
+                dur = float(fx_state["duration"])
+                pct = min(100, int(((dur - rem) / dur) * 100))
+                bsod_pct.configure(text=f"{pct}% complete")
+                bsod_hint.configure(
+                    text=f"Fake screen — auto-closes in {rem:.1f}s · Ctrl+Alt+F12 to dismiss"
+                )
+            else:
+                draw_glitch(now)
+        else:
+            try:
+                next_fx = FX_QUEUE.get_nowait()
+            except queue.Empty:
+                next_fx = None
+            if next_fx is not None:
+                start_fx(next_fx)
+
+        # Update top-center status countdown badge (freeze + invert + drift + randomkey)
         with FREEZE_LOCK:
             kb_left = max(0.0, float(FREEZE_STATE["kb_until"]) - now)
             mouse_left = max(0.0, float(FREEZE_STATE["mouse_until"]) - now)
-            show_banner = bool(FREEZE_STATE["banner"])
-            note = str(FREEZE_STATE["label"])
-        max_left = max(kb_left, mouse_left)
-        if max_left > 0 and show_banner:
+            freeze_banner = bool(FREEZE_STATE["banner"])
+            freeze_note = str(FREEZE_STATE["label"])
+            invert_left = max(0.0, float(CHAOS_STATE["invert_until"]) - now)
+            drift_left = max(0.0, float(CHAOS_STATE["drift_until"]) - now)
+            rand_left = max(0.0, float(CHAOS_STATE["randomkey_until"]) - now)
+            chaos_banner = bool(CHAOS_STATE["chaos_banner"])
+            chaos_note = str(CHAOS_STATE["chaos_label"])
+
+        tags: list[str] = []
+        note = ""
+        if freeze_banner and (kb_left > 0 or mouse_left > 0):
             if kb_left > 0 and mouse_left > 0:
-                what = "INPUT FROZEN"
+                tags.append(f"INPUT FROZEN {max(kb_left, mouse_left):.1f}s")
             elif kb_left > 0:
-                what = "KEYBOARD FROZEN"
+                tags.append(f"KEYBOARD FROZEN {kb_left:.1f}s")
             else:
-                what = "MOUSE FROZEN"
-            by_part = f" by {note}" if note else ""
-            banner_label.configure(text=f"{what}{by_part} · {max_left:.1f}s  (Ctrl+Alt+F12 to unlock)")
+                tags.append(f"MOUSE FROZEN {mouse_left:.1f}s")
+            note = freeze_note
+        if chaos_banner:
+            if invert_left > 0:
+                tags.append(f"MOUSE INVERTED {invert_left:.1f}s")
+                note = note or chaos_note
+            if drift_left > 0:
+                tags.append(f"DRUNK MOUSE {drift_left:.1f}s")
+                note = note or chaos_note
+            if rand_left > 0:
+                tags.append(f"RANDOM KEYS {rand_left:.1f}s")
+                note = note or chaos_note
+
+        if tags:
+            by_part = f" · by {note}" if note else ""
+            banner_label.configure(text=f"{'  |  '.join(tags)}{by_part}  (Ctrl+Alt+F12 to stop)")
+            banner.update_idletasks()
+            monitors = list_monitors()
+            primary = next((m for m in monitors if m["primary"]), monitors[0] if monitors else None)
+            px = int(primary["x"]) if primary else 0
+            py = int(primary["y"]) if primary else 0
+            pw = int(primary["width"]) if primary else root.winfo_screenwidth()
+            bw = banner.winfo_reqwidth()
+            bx = px + max(0, (pw - bw) // 2)
+            by = py + 24
+            banner.geometry(f"+{bx}+{by}")
             if not banner_ready["shown"]:
-                banner.update_idletasks()
-                monitors = list_monitors()
-                primary = next((m for m in monitors if m["primary"]), monitors[0] if monitors else None)
-                px = int(primary["x"]) if primary else 0
-                py = int(primary["y"]) if primary else 0
-                pw = int(primary["width"]) if primary else root.winfo_screenwidth()
-                bw = banner.winfo_reqwidth()
-                bx = px + max(0, (pw - bw) // 2)
-                by = py + 24
-                banner.geometry(f"+{bx}+{by}")
                 banner.deiconify()
                 banner.update_idletasks()
                 bhwnd = user32.GetParent(banner.winfo_id()) or banner.winfo_id()
@@ -422,17 +777,6 @@ def _flash_gui_loop() -> None:
                     banner_ready["done"] = True
                 user32.SetWindowPos(bhwnd, HWND_TOPMOST, bx, by, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE)
                 banner_ready["shown"] = True
-            else:
-                banner.update_idletasks()
-                monitors = list_monitors()
-                primary = next((m for m in monitors if m["primary"]), monitors[0] if monitors else None)
-                px = int(primary["x"]) if primary else 0
-                py = int(primary["y"]) if primary else 0
-                pw = int(primary["width"]) if primary else root.winfo_screenwidth()
-                bw = banner.winfo_reqwidth()
-                bx = px + max(0, (pw - bw) // 2)
-                by = py + 24
-                banner.geometry(f"+{bx}+{by}")
         elif banner_ready["shown"]:
             banner.withdraw()
             banner_ready["shown"] = False
@@ -457,6 +801,14 @@ def trigger_pc_flashbang(cfg: dict[str, object]) -> int:
         return -1
     FLASH_QUEUE.put(cfg)
     return FLASH_QUEUE.qsize()
+
+
+def trigger_fx(cfg: dict[str, object]) -> int:
+    ensure_flash_thread()
+    if FX_QUEUE.qsize() >= MAX_FX_QUEUE:
+        return -1
+    FX_QUEUE.put(cfg)
+    return FX_QUEUE.qsize()
 
 ULONG_PTR = wintypes.WPARAM
 
@@ -614,6 +966,8 @@ user32.DispatchMessageW.argtypes = (ctypes.POINTER(wintypes.MSG),)
 user32.DispatchMessageW.restype = LRESULT
 user32.GetAsyncKeyState.argtypes = (ctypes.c_int,)
 user32.GetAsyncKeyState.restype = ctypes.c_short
+user32.GetCursorPos.argtypes = (ctypes.POINTER(wintypes.POINT),)
+user32.GetCursorPos.restype = wintypes.BOOL
 user32.BlockInput.argtypes = (wintypes.BOOL,)
 user32.BlockInput.restype = wintypes.BOOL
 
@@ -629,14 +983,56 @@ def _unlock_hotkey_down() -> bool:
 def clear_freeze(reason: str = "manual") -> None:
     with FREEZE_LOCK:
         was_active = (
-            float(FREEZE_STATE["kb_until"]) > 0 or float(FREEZE_STATE["mouse_until"]) > 0
+            float(FREEZE_STATE["kb_until"]) > 0
+            or float(FREEZE_STATE["mouse_until"]) > 0
+            or float(CHAOS_STATE["invert_until"]) > 0
         )
         FREEZE_STATE["kb_until"] = 0.0
         FREEZE_STATE["mouse_until"] = 0.0
         FREEZE_STATE["label"] = ""
+        CHAOS_STATE["invert_until"] = 0.0
+        CHAOS_STATE["invert_last_pt"] = None
     if was_active:
-        stamp = datetime.now().strftime("%H:%M:%S")
-        print(f"[{stamp}] UNFREEZE ({reason})", flush=True)
+        log_event("freeze", f"UNFREEZE ({reason})")
+
+
+def panic_stop(reason: str = "manual") -> None:
+    global PANIC_GEN
+    with STATE_LOCK:
+        PANIC_GEN += 1
+    with FREEZE_LOCK:
+        FREEZE_STATE["kb_until"] = 0.0
+        FREEZE_STATE["mouse_until"] = 0.0
+        FREEZE_STATE["label"] = ""
+        CHAOS_STATE["invert_until"] = 0.0
+        CHAOS_STATE["invert_last_pt"] = None
+        CHAOS_STATE["drift_until"] = 0.0
+        CHAOS_STATE["randomkey_until"] = 0.0
+        CHAOS_STATE["bsod_until"] = 0.0
+        CHAOS_STATE["glitch_until"] = 0.0
+        CHAOS_STATE["chaos_label"] = ""
+    _drain_queue(FLASH_QUEUE)
+    _drain_queue(FX_QUEUE)
+    try:
+        winsound.PlaySound(None, 0)
+    except Exception:
+        pass
+    log_event("panic", f"PANIC STOP ({reason}) — all active effects cleared")
+
+
+def get_active_effects() -> dict[str, float]:
+    now = time.monotonic()
+    with FREEZE_LOCK:
+        return {
+            "keyboardFreeze": round(max(0.0, float(FREEZE_STATE["kb_until"]) - now), 1),
+            "mouseFreeze": round(max(0.0, float(FREEZE_STATE["mouse_until"]) - now), 1),
+            "mouseInvert": round(max(0.0, float(CHAOS_STATE["invert_until"]) - now), 1),
+            "mouseDrift": round(max(0.0, float(CHAOS_STATE["drift_until"]) - now), 1),
+            "randomKey": round(max(0.0, float(CHAOS_STATE["randomkey_until"]) - now), 1),
+            "bsod": round(max(0.0, float(CHAOS_STATE["bsod_until"]) - now), 1),
+            "glitch": round(max(0.0, float(CHAOS_STATE["glitch_until"]) - now), 1),
+            "flashQueue": float(FLASH_QUEUE.qsize()),
+        }
 
 
 def _freeze_hook_loop() -> None:
@@ -657,7 +1053,7 @@ def _freeze_hook_loop() -> None:
                     (user32.GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0
                     and (user32.GetAsyncKeyState(VK_MENU) & 0x8000) != 0
                 ):
-                    clear_freeze("hotkey Ctrl+Alt+F12")
+                    panic_stop("hotkey Ctrl+Alt+F12")
                     return 1
                 return 1
         return user32.CallNextHookEx(None, n_code, w_param, l_param)
@@ -667,12 +1063,30 @@ def _freeze_hook_loop() -> None:
             now = time.monotonic()
             with FREEZE_LOCK:
                 mouse_until = float(FREEZE_STATE["mouse_until"])
-            if now < mouse_until:
+                invert_until = float(CHAOS_STATE["invert_until"])
+                last_pt = CHAOS_STATE["invert_last_pt"]
+            if now < mouse_until or now < invert_until:
                 data = ctypes.cast(l_param, ctypes.POINTER(_MSLLHOOKSTRUCT)).contents
-                # Let injected mouse moves/clicks (e.g. Helicopter Spin) keep working
                 if data.flags & LLMHF_INJECTED:
+                    if now < invert_until and w_param == WM_MOUSEMOVE:
+                        with FREEZE_LOCK:
+                            CHAOS_STATE["invert_last_pt"] = (data.pt.x, data.pt.y)
                     return user32.CallNextHookEx(None, n_code, w_param, l_param)
-                return 1
+                if now < mouse_until:
+                    return 1
+                if now < invert_until and w_param == WM_MOUSEMOVE:
+                    if last_pt is None:
+                        with FREEZE_LOCK:
+                            CHAOS_STATE["invert_last_pt"] = (data.pt.x, data.pt.y)
+                        return user32.CallNextHookEx(None, n_code, w_param, l_param)
+                    dx = max(-200, min(200, data.pt.x - last_pt[0]))
+                    dy = max(-200, min(200, data.pt.y - last_pt[1]))
+                    if dx != 0 or dy != 0:
+                        try:
+                            send_mouse_move(-dx, -dy)
+                        except OSError:
+                            pass
+                        return 1
         return user32.CallNextHookEx(None, n_code, w_param, l_param)
 
     kb_cb = _HOOKPROC(kb_proc)
@@ -686,7 +1100,7 @@ def _freeze_hook_loop() -> None:
         mouse_hook = user32.SetWindowsHookExW(WH_MOUSE_LL, mouse_cb, None, 0)
         if not kb_hook or not mouse_hook:
             err = ctypes.get_last_error()
-            print(f"freeze hook warning: kb={bool(kb_hook)} mouse={bool(mouse_hook)} winerror={err}", flush=True)
+            log_event("error", f"freeze hook warning: kb={bool(kb_hook)} mouse={bool(mouse_hook)} winerror={err}")
 
         while True:
             while user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):
@@ -699,20 +1113,25 @@ def _freeze_hook_loop() -> None:
             with FREEZE_LOCK:
                 kb_until = float(FREEZE_STATE["kb_until"])
                 mouse_until = float(FREEZE_STATE["mouse_until"])
+                invert_until = float(CHAOS_STATE["invert_until"])
                 if kb_until > 0 and now >= kb_until:
                     FREEZE_STATE["kb_until"] = 0.0
                     kb_until = 0.0
                 if mouse_until > 0 and now >= mouse_until:
                     FREEZE_STATE["mouse_until"] = 0.0
                     mouse_until = 0.0
-                active = kb_until > 0 or mouse_until > 0
+                if invert_until > 0 and now >= invert_until:
+                    CHAOS_STATE["invert_until"] = 0.0
+                    CHAOS_STATE["invert_last_pt"] = None
+                    invert_until = 0.0
+                active = kb_until > 0 or mouse_until > 0 or invert_until > 0
                 if not active:
                     FREEZE_STATE["label"] = ""
                     FREEZE_STATE["active"] = False
                     break
 
             if _unlock_hotkey_down():
-                clear_freeze("hotkey Ctrl+Alt+F12")
+                panic_stop("hotkey Ctrl+Alt+F12")
                 break
 
             time.sleep(0.01)
@@ -723,20 +1142,30 @@ def _freeze_hook_loop() -> None:
             user32.UnhookWindowsHookEx(mouse_hook)
         with FREEZE_LOCK:
             FREEZE_STATE["active"] = False
-            if float(FREEZE_STATE["kb_until"]) <= time.monotonic():
+            now_end = time.monotonic()
+            if float(FREEZE_STATE["kb_until"]) <= now_end:
                 FREEZE_STATE["kb_until"] = 0.0
-            if float(FREEZE_STATE["mouse_until"]) <= time.monotonic():
+            if float(FREEZE_STATE["mouse_until"]) <= now_end:
                 FREEZE_STATE["mouse_until"] = 0.0
+            if float(CHAOS_STATE["invert_until"]) <= now_end:
+                CHAOS_STATE["invert_until"] = 0.0
+                CHAOS_STATE["invert_last_pt"] = None
 
 
-def start_freeze(mode: str, duration: float, banner: bool, delay: float, note: str) -> None:
+def _ensure_hook_thread() -> None:
     global FREEZE_HOOK_THREAD
-    stamp = datetime.now().strftime("%H:%M:%S")
+    if not bool(FREEZE_STATE["active"]):
+        FREEZE_STATE["active"] = True
+        FREEZE_HOOK_THREAD = threading.Thread(target=_freeze_hook_loop, daemon=True)
+        FREEZE_HOOK_THREAD.start()
+
+
+def start_freeze(mode: str, duration: float, banner: bool, delay: float, note: str, my_gen: int) -> None:
     suffix = f" ({note})" if note else ""
     if delay > 0:
-        print(f"[{stamp}] waiting {delay:.1f}s before freeze {mode} {duration:.1f}s{suffix}", flush=True)
-        time.sleep(delay)
-        stamp = datetime.now().strftime("%H:%M:%S")
+        log_event("freeze", f"waiting {delay:.1f}s before freeze {mode} {duration:.1f}s{suffix}")
+        if not _sleep_unless_panic(delay, my_gen):
+            return
 
     if banner:
         ensure_flash_thread()
@@ -751,18 +1180,174 @@ def start_freeze(mode: str, duration: float, banner: bool, delay: float, note: s
             FREEZE_STATE["mouse_until"] = min(now + MAX_FREEZE_STACK, base + duration)
         FREEZE_STATE["banner"] = banner
         FREEZE_STATE["label"] = note
-        need_thread = not bool(FREEZE_STATE["active"])
-        if need_thread:
-            FREEZE_STATE["active"] = True
-            FREEZE_HOOK_THREAD = threading.Thread(target=_freeze_hook_loop, daemon=True)
-            FREEZE_HOOK_THREAD.start()
+        _ensure_hook_thread()
         kb_rem = max(0.0, float(FREEZE_STATE["kb_until"]) - now)
         ms_rem = max(0.0, float(FREEZE_STATE["mouse_until"]) - now)
 
-    print(
-        f"[{stamp}] FREEZE mode={mode} +{duration:.1f}s (kb={kb_rem:.1f}s mouse={ms_rem:.1f}s){suffix}",
-        flush=True,
-    )
+    log_event("freeze", f"FREEZE mode={mode} +{duration:.1f}s (kb={kb_rem:.1f}s mouse={ms_rem:.1f}s){suffix}")
+
+
+def _run_chaos_invert(duration: float, banner: bool, note: str) -> None:
+    if banner:
+        ensure_flash_thread()
+    pt = wintypes.POINT()
+    got_pt = bool(user32.GetCursorPos(ctypes.byref(pt)))
+    now = time.monotonic()
+    with FREEZE_LOCK:
+        base = max(now, float(CHAOS_STATE["invert_until"]))
+        CHAOS_STATE["invert_until"] = min(now + MAX_FREEZE_STACK, base + duration)
+        CHAOS_STATE["invert_last_pt"] = (pt.x, pt.y) if got_pt else None
+        CHAOS_STATE["chaos_banner"] = banner
+        CHAOS_STATE["chaos_label"] = note
+        _ensure_hook_thread()
+        rem = max(0.0, float(CHAOS_STATE["invert_until"]) - now)
+    log_event("chaos", f"MOUSE INVERT +{duration:.1f}s (total {rem:.1f}s){f' ({note})' if note else ''}")
+
+
+def _run_chaos_drift(duration: float, intensity: int, banner: bool, note: str, my_gen: int) -> None:
+    if banner:
+        ensure_flash_thread()
+    now = time.monotonic()
+    end_at = now + duration
+    with FREEZE_LOCK:
+        CHAOS_STATE["drift_until"] = max(float(CHAOS_STATE["drift_until"]), end_at)
+        CHAOS_STATE["chaos_banner"] = banner
+        CHAOS_STATE["chaos_label"] = note
+    log_event("chaos", f"DRUNK MOUSE {duration:.1f}s intensity={intensity}{f' ({note})' if note else ''}")
+    rng = random.Random()
+    try:
+        while time.monotonic() < end_at:
+            if get_panic_gen() != my_gen:
+                break
+            dx = rng.randint(-intensity, intensity)
+            dy = rng.randint(-intensity, intensity)
+            try:
+                send_mouse_move(dx, dy)
+            except OSError as exc:
+                log_event("error", f"drift move failed: {exc}")
+                break
+            time.sleep(0.025)
+    finally:
+        with FREEZE_LOCK:
+            if time.monotonic() >= float(CHAOS_STATE["drift_until"]) or get_panic_gen() != my_gen:
+                CHAOS_STATE["drift_until"] = 0.0
+
+
+def _run_chaos_randomkey(
+    duration: float,
+    pool: list[str],
+    banner: bool,
+    note: str,
+    my_gen: int,
+) -> None:
+    if banner:
+        ensure_flash_thread()
+    now = time.monotonic()
+    end_at = now + duration
+    with FREEZE_LOCK:
+        CHAOS_STATE["randomkey_until"] = max(float(CHAOS_STATE["randomkey_until"]), end_at)
+        CHAOS_STATE["chaos_banner"] = banner
+        CHAOS_STATE["chaos_label"] = note
+    log_event("chaos", f"RANDOM KEYS {duration:.1f}s pool={','.join(pool)}{f' ({note})' if note else ''}")
+    rng = random.Random()
+    try:
+        while time.monotonic() < end_at:
+            if get_panic_gen() != my_gen:
+                break
+            key = rng.choice(pool)
+            hold = rng.uniform(0.08, 0.28)
+            try:
+                send_input_down(key)
+                if not _sleep_unless_panic(hold, my_gen):
+                    break
+            except OSError as exc:
+                log_event("error", f"randomkey failed: {exc}")
+                break
+            finally:
+                try:
+                    send_input_up(key)
+                except OSError:
+                    pass
+            if not _sleep_unless_panic(0.06, my_gen):
+                break
+    finally:
+        with FREEZE_LOCK:
+            if time.monotonic() >= float(CHAOS_STATE["randomkey_until"]) or get_panic_gen() != my_gen:
+                CHAOS_STATE["randomkey_until"] = 0.0
+
+
+def _tap_vk(name: str) -> None:
+    send_scancode(name, key_up=False, use_vk=True)
+    time.sleep(0.025)
+    send_scancode(name, key_up=True, use_vk=True)
+
+
+def _run_chaos_volume(
+    volume_action: str,
+    steps: int,
+    duration: float,
+    note: str,
+    my_gen: int,
+) -> None:
+    suffix = f" ({note})" if note else ""
+    try:
+        if volume_action == "mute":
+            _tap_vk("volmute")
+            if duration > 0:
+                log_event("chaos", f"VOLUME MUTE for {duration:.1f}s{suffix}")
+                if _sleep_unless_panic(duration, my_gen):
+                    _tap_vk("volmute")
+                    log_event("chaos", f"VOLUME UNMUTED (after {duration:.1f}s)")
+            else:
+                log_event("chaos", f"VOLUME MUTE TOGGLE{suffix}")
+        else:
+            key = "volup" if volume_action == "up" else "voldown"
+            log_event("chaos", f"VOLUME {volume_action.upper()} x{steps}{suffix}")
+            for _ in range(steps):
+                if get_panic_gen() != my_gen:
+                    break
+                _tap_vk(key)
+                time.sleep(0.035)
+    except OSError as exc:
+        log_event("error", f"volume troll failed: {exc}")
+
+
+def run_chaos(cfg: dict[str, object], delay: float, my_gen: int) -> None:
+    effect = str(cfg["effect"])
+    note = str(cfg.get("note") or "")
+    if delay > 0:
+        log_event("chaos", f"waiting {delay:.1f}s before chaos {effect}{f' ({note})' if note else ''}")
+        if not _sleep_unless_panic(delay, my_gen):
+            return
+    if get_panic_gen() != my_gen:
+        return
+    if effect == "invert":
+        _run_chaos_invert(float(cfg["duration"]), bool(cfg["banner"]), note)
+    elif effect == "drift":
+        _run_chaos_drift(float(cfg["duration"]), int(cfg["intensity"]), bool(cfg["banner"]), note, my_gen)
+    elif effect == "randomkey":
+        _run_chaos_randomkey(float(cfg["duration"]), list(cfg["keys"]), bool(cfg["banner"]), note, my_gen)
+    elif effect == "volume":
+        _run_chaos_volume(str(cfg["volumeAction"]), int(cfg["volumeSteps"]), float(cfg["duration"]), note, my_gen)
+    elif effect in ("bsod", "glitch"):
+        queued = trigger_fx(
+            {
+                "kind": effect,
+                "duration": float(cfg["duration"]),
+                "screen": str(cfg["screen"]),
+                "sound": bool(cfg["sound"]),
+                "text": str(cfg["text"]),
+                "viewer": note,
+            }
+        )
+        if queued < 0:
+            log_event("error", f"{effect.upper()} dropped (FX queue full)")
+        else:
+            log_event(
+                "chaos",
+                f"{effect.upper()} queued (#{queued}) screen={cfg['screen']} duration={float(cfg['duration']):.1f}s"
+                f"{f' ({note})' if note else ''}",
+            )
 
 
 def list_windowed_processes() -> list[dict[str, object]]:
@@ -827,28 +1412,27 @@ def normalize_target_exe(raw: object) -> str:
     return text
 
 
-def run_taskkill(target: str, force: bool, delay: float, note: str) -> None:
-    stamp = datetime.now().strftime("%H:%M:%S")
+def run_taskkill(target: str, force: bool, delay: float, note: str, my_gen: int) -> None:
     suffix = f" ({note})" if note else ""
     if delay > 0:
-        print(f"[{stamp}] waiting {delay:.1f}s before taskkill {target}{suffix}", flush=True)
-        time.sleep(delay)
-        stamp = datetime.now().strftime("%H:%M:%S")
+        log_event("kill", f"waiting {delay:.1f}s before taskkill {target}{suffix}")
+        if not _sleep_unless_panic(delay, my_gen):
+            return
 
     if target == "foreground":
         hwnd = user32.GetForegroundWindow()
         if not hwnd:
-            print(f"[{stamp}] taskkill skipped: no active window", flush=True)
+            log_event("kill", "taskkill skipped: no active window")
             return
         pid_val = wintypes.DWORD(0)
         user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid_val))
         pid = int(pid_val.value)
         if pid <= 4 or pid == os.getpid():
-            print(f"[{stamp}] taskkill skipped: protected PID {pid}", flush=True)
+            log_event("kill", f"taskkill skipped: protected PID {pid}")
             return
         exe_name = get_process_image_name(pid)
         if exe_name.lower() in PROTECTED_PROCESSES:
-            print(f"[{stamp}] taskkill refused: active window is protected ({exe_name})", flush=True)
+            log_event("kill", f"taskkill refused: active window is protected ({exe_name})")
             return
         cmd = ["taskkill", "/PID", str(pid)]
         label = f"PID {pid} ({exe_name or 'unknown'})"
@@ -863,9 +1447,9 @@ def run_taskkill(target: str, force: bool, delay: float, note: str) -> None:
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=8, shell=False)
         out = (res.stdout or res.stderr or "").strip().splitlines()
         msg = out[0] if out else f"exit={res.returncode}"
-        print(f"[{stamp}] taskkill {label}{' /F' if force else ''} -> {msg}{suffix}", flush=True)
+        log_event("kill", f"taskkill {label}{' /F' if force else ''} -> {msg}{suffix}")
     except Exception as exc:
-        print(f"[{stamp}] taskkill {label} error: {exc}", flush=True)
+        log_event("error", f"taskkill {label} error: {exc}")
 
 
 def list_monitors() -> list[dict[str, object]]:
@@ -892,6 +1476,8 @@ def list_monitors() -> list[dict[str, object]]:
     found.sort(key=lambda m: (int(m["x"]), int(m["y"])))
     for idx, m in enumerate(found, start=1):
         m["index"] = idx
+        tag = " (Primary)" if m["primary"] else ""
+        m["label"] = f"Monitor {idx} — {m['width']}×{m['height']}{tag}"
     return found
 
 
@@ -978,6 +1564,9 @@ VK_MAP: dict[str, tuple[int, bool]] = {
     "backslash": (0xDC, False),
     "`": (0xC0, False),
     "backquote": (0xC0, False),
+    "volmute": (0xAD, True),
+    "voldown": (0xAE, True),
+    "volup": (0xAF, True),
 }
 
 KEY_LOCK = threading.Lock()
@@ -1041,9 +1630,11 @@ def send_input_up(name: str, use_vk: bool = False) -> None:
         send_scancode(name, key_up=True, use_vk=use_vk)
 
 
-def run_helicopter_spin(duration: float, speed: int) -> None:
+def run_helicopter_spin(duration: float, speed: int, my_gen: int) -> None:
     end_at = time.monotonic() + duration
     while time.monotonic() < end_at:
+        if get_panic_gen() != my_gen:
+            return
         send_mouse_move(speed, 0)
         time.sleep(SPIN_TICK)
 
@@ -1077,34 +1668,39 @@ def press_keys(
     spin_duration: float,
     spin_speed: int,
     note: str,
+    my_gen: int,
 ) -> None:
-    stamp = datetime.now().strftime("%H:%M:%S")
     sep = " -> " if mode == "sequence" else " + "
     label = sep.join(keys)
     suffix = f" ({note})" if note else ""
     if delay > 0:
-        print(f"[{stamp}] waiting {delay:.1f}s before {label} x{count}{suffix}", flush=True)
-        time.sleep(delay)
-        stamp = datetime.now().strftime("%H:%M:%S")
-    print(f"[{stamp}] press [{mode}] {label} x{count} hold={hold:.2f}s{suffix}", flush=True)
+        log_event("key", f"waiting {delay:.1f}s before {label} x{count}{suffix}")
+        if not _sleep_unless_panic(delay, my_gen):
+            return
+    log_event("key", f"press [{mode}] {label} x{count} hold={hold:.2f}s{suffix}")
     with KEY_LOCK:
         for i in range(count):
+            if get_panic_gen() != my_gen:
+                return
             if mode == "sequence":
                 for j, k in enumerate(keys):
+                    if get_panic_gen() != my_gen:
+                        return
                     if k in ("spin", "spin_left"):
                         dx = -abs(spin_speed) if k == "spin_left" else spin_speed
-                        run_helicopter_spin(spin_duration, dx)
+                        run_helicopter_spin(spin_duration, dx, my_gen)
                     else:
                         try:
                             send_input_down(k)
-                            time.sleep(hold)
+                            _sleep_unless_panic(hold, my_gen)
                         finally:
                             try:
                                 send_input_up(k)
                             except OSError as exc:
-                                print(f"[{stamp}] release error: {exc}", flush=True)
+                                log_event("error", f"release error: {exc}")
                     if j < len(keys) - 1:
-                        time.sleep(gap)
+                        if not _sleep_unless_panic(gap, my_gen):
+                            return
             else:
                 spin_items = [k for k in keys if k in ("spin", "spin_left")]
                 held_items = [k for k in keys if k not in ("spin", "spin_left")]
@@ -1112,15 +1708,17 @@ def press_keys(
                 pressed: list[str] = []
                 try:
                     for idx, k in enumerate(held_items):
+                        if get_panic_gen() != my_gen:
+                            return
                         send_input_down(k, use_vk=use_vk)
                         pressed.append(k)
                         if use_vk and idx < len(held_items) - 1:
                             time.sleep(0.025)
                     if spin_items:
                         dx = -abs(spin_speed) if spin_items[0] == "spin_left" else spin_speed
-                        run_helicopter_spin(spin_duration, dx)
+                        run_helicopter_spin(spin_duration, dx, my_gen)
                     else:
-                        time.sleep(hold)
+                        _sleep_unless_panic(hold, my_gen)
                 finally:
                     for idx, k in enumerate(reversed(pressed)):
                         try:
@@ -1128,9 +1726,10 @@ def press_keys(
                             if use_vk and idx < len(pressed) - 1:
                                 time.sleep(0.02)
                         except OSError as exc:
-                            print(f"[{stamp}] release error: {exc}", flush=True)
+                            log_event("error", f"release error: {exc}")
             if i < count - 1:
-                time.sleep(gap)
+                if not _sleep_unless_panic(gap, my_gen):
+                    return
 
 
 def clamp_float(value: object, default: float, lo: float, hi: float) -> float:
@@ -1146,17 +1745,41 @@ def clamp_int(value: object, default: int, lo: int, hi: int) -> int:
 
 
 class BridgeHandler(BaseHTTPRequestHandler):
+    def _cors_headers(self) -> None:
+        origin = self.headers.get("Origin") or ""
+        if origin in ("http://127.0.0.1:8080", "http://localhost:8080"):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Max-Age", "600")
+            self.send_header("Vary", "Origin")
+
     def _send_json(self, code: int, payload: dict[str, object]) -> None:
         raw = json.dumps(payload).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
-        origin = self.headers.get("Origin") or ""
-        if origin in ("http://127.0.0.1:8080", "http://localhost:8080"):
-            self.send_header("Access-Control-Allow-Origin", origin)
-            self.send_header("Vary", "Origin")
+        self._cors_headers()
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        self._cors_headers()
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _check_paused(self, data: dict[str, object], action_name: str, dry_run: bool) -> bool:
+        if dry_run:
+            return False
+        bypass = str(data.get("bypassPause", "")).lower() in ("1", "true", "yes")
+        if bypass:
+            return False
+        if is_paused():
+            log_event("status", f"skipped {action_name} (bridge is paused)")
+            self._send_json(200, {"ok": True, "paused": True})
+            return True
+        return False
 
     def _handle_key(self, data: dict[str, object]) -> None:
         try:
@@ -1198,10 +1821,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
         note = " ".join(part for part in [viewer, f"sent {gift}" if gift else ""] if part)
 
         if dry_run:
-            stamp = datetime.now().strftime("%H:%M:%S")
-            print(
-                f"[{stamp}] dryRun [{mode}] {'+'.join(keys)} x{count} hold={hold:.2f}s delay={effective_delay:.1f}s",
-                flush=True,
+            log_event(
+                "key",
+                f"dryRun [{mode}] {'+'.join(keys)} x{count} hold={hold:.2f}s delay={effective_delay:.1f}s",
             )
             resp: dict[str, object] = {
                 "ok": True,
@@ -1218,9 +1840,13 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self._send_json(200, resp)
             return
 
+        if self._check_paused(data, f"key {'+'.join(keys)}", dry_run):
+            return
+
+        my_gen = get_panic_gen()
         threading.Thread(
             target=press_keys,
-            args=(keys, hold, count, gap, effective_delay, mode, spin_duration, spin_speed, note),
+            args=(keys, hold, count, gap, effective_delay, mode, spin_duration, spin_speed, note, my_gen),
             daemon=True,
         ).start()
         resp = {
@@ -1252,11 +1878,10 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self._send_json(400, {"ok": False, "error": str(exc)})
             return
 
-        stamp = datetime.now().strftime("%H:%M:%S")
         if dry_run:
-            print(
-                f"[{stamp}] dryRun flashbang screen={screen} color={color} hold={hold:.1f}s fade={fade:.1f}s sound={sound}",
-                flush=True,
+            log_event(
+                "flashbang",
+                f"dryRun flashbang screen={screen} color={color} hold={hold:.1f}s fade={fade:.1f}s sound={sound}",
             )
             self._send_json(
                 200,
@@ -1274,6 +1899,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if self._check_paused(data, "flashbang", dry_run):
+            return
+
         queued = trigger_pc_flashbang(
             {
                 "screen": screen,
@@ -1286,12 +1914,12 @@ class BridgeHandler(BaseHTTPRequestHandler):
             }
         )
         if queued < 0:
-            print(f"[{stamp}] FLASHBANG dropped (queue full: {MAX_FLASH_QUEUE})", flush=True)
+            log_event("error", f"FLASHBANG dropped (queue full: {MAX_FLASH_QUEUE})")
             self._send_json(429, {"ok": False, "error": "Flashbang queue is full"})
             return
-        print(
-            f"[{stamp}] FLASHBANG queued (#{queued}) screen={screen} color={color} hold={hold:.1f}s fade={fade:.1f}s sound={sound} ({text or 'no text'})",
-            flush=True,
+        log_event(
+            "flashbang",
+            f"FLASHBANG queued (#{queued}) screen={screen} color={color} hold={hold:.1f}s fade={fade:.1f}s sound={sound} ({text or 'no text'})",
         )
         self._send_json(
             200,
@@ -1317,11 +1945,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
         note = " ".join(part for part in [viewer, f"sent {gift}" if gift else ""] if part)
 
         if dry_run:
-            stamp = datetime.now().strftime("%H:%M:%S")
-            print(
-                f"[{stamp}] dryRun taskkill target={target} force={force} delay={effective_delay:.1f}s",
-                flush=True,
-            )
+            log_event("kill", f"dryRun taskkill target={target} force={force} delay={effective_delay:.1f}s")
             self._send_json(
                 200,
                 {
@@ -1334,9 +1958,13 @@ class BridgeHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if self._check_paused(data, f"taskkill {target}", dry_run):
+            return
+
+        my_gen = get_panic_gen()
         threading.Thread(
             target=run_taskkill,
-            args=(target, force, effective_delay, note),
+            args=(target, force, effective_delay, note, my_gen),
             daemon=True,
         ).start()
         self._send_json(
@@ -1369,10 +1997,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
         note = viewer if viewer else ""
 
         if dry_run:
-            stamp = datetime.now().strftime("%H:%M:%S")
-            print(
-                f"[{stamp}] dryRun freeze mode={mode} duration={duration:.1f}s delay={effective_delay:.1f}s banner={banner}",
-                flush=True,
+            log_event(
+                "freeze",
+                f"dryRun freeze mode={mode} duration={duration:.1f}s delay={effective_delay:.1f}s banner={banner}",
             )
             self._send_json(
                 200,
@@ -1387,15 +2014,135 @@ class BridgeHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if self._check_paused(data, f"freeze {mode}", dry_run):
+            return
+
+        my_gen = get_panic_gen()
         threading.Thread(
             target=start_freeze,
-            args=(mode, duration, banner, effective_delay, note),
+            args=(mode, duration, banner, effective_delay, note, my_gen),
             daemon=True,
         ).start()
         self._send_json(
             200,
             {"ok": True, "mode": mode, "duration": duration, "delay": effective_delay, "banner": banner},
         )
+
+    def _handle_chaos(self, data: dict[str, object]) -> None:
+        try:
+            effect = str(data.get("effect") or "").strip().lower()
+            if effect not in ("invert", "drift", "bsod", "glitch", "randomkey", "volume"):
+                raise ValueError(
+                    "Invalid chaos effect. Use: invert, drift, bsod, glitch, randomkey, or volume"
+                )
+            default_dur = 4.0 if effect in ("invert", "drift", "bsod") else 3.0
+            if effect == "volume":
+                duration = clamp_float(data.get("duration"), 0.0, 0.0, MAX_CHAOS_DURATION)
+            elif effect == "randomkey":
+                duration = clamp_float(data.get("duration"), 3.0, MIN_CHAOS_DURATION, 15.0)
+            else:
+                duration = clamp_float(data.get("duration"), default_dur, MIN_CHAOS_DURATION, MAX_CHAOS_DURATION)
+            intensity = clamp_int(data.get("intensity"), 22, 5, 100)
+            raw_screen = str(data.get("screen") or "primary").strip().lower()
+            screen = raw_screen if raw_screen in ("all", "primary") or raw_screen.isdigit() else "primary"
+            sound_raw = str(data.get("sound", "1")).strip().lower()
+            sound = sound_raw not in ("0", "false", "no", "off")
+            banner_raw = str(data.get("banner", "1")).strip().lower()
+            banner = banner_raw not in ("0", "false", "no", "off")
+            text = str(data.get("text") or "").strip()[:200]
+            volume_action = str(data.get("volumeAction") or "mute").strip().lower()
+            if volume_action not in ("mute", "down", "up"):
+                volume_action = "mute"
+            volume_steps = clamp_int(data.get("volumeSteps"), 8, 1, 15)
+            raw_keys = data.get("keys")
+            if isinstance(raw_keys, list):
+                key_pool = [str(k).strip().lower() for k in raw_keys if str(k).strip()]
+            elif isinstance(raw_keys, str) and raw_keys.strip():
+                key_pool = [k.strip().lower() for k in re.split(r"[,\s+]+", raw_keys) if k.strip()]
+            else:
+                key_pool = ["w", "a", "s", "d", "space"]
+            key_pool = [k for k in key_pool if k in VK_MAP]
+            if not key_pool:
+                key_pool = ["w", "a", "s", "d", "space"]
+            delay = clamp_float(data.get("delay"), 0.0, 0.0, MAX_DELAY)
+            test_delay = clamp_float(data.get("testDelay"), 0.0, 0.0, MAX_DELAY)
+            dry_run = str(data.get("dryRun", "")).lower() in ("1", "true", "yes")
+        except (TypeError, ValueError) as exc:
+            self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        viewer = str(data.get("viewer") or "").strip()
+        is_test = viewer.lower() in TEST_VIEWERS
+        effective_delay = test_delay if (is_test and test_delay > 0) else delay
+
+        if dry_run:
+            log_event("chaos", f"dryRun chaos effect={effect} duration={duration:.1f}s delay={effective_delay:.1f}s")
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "dryRun": True,
+                    "effect": effect,
+                    "duration": duration,
+                    "intensity": intensity,
+                    "screen": screen,
+                    "sound": sound,
+                    "banner": banner,
+                    "volumeAction": volume_action,
+                    "volumeSteps": volume_steps,
+                    "keys": key_pool,
+                    "delay": effective_delay,
+                },
+            )
+            return
+
+        if self._check_paused(data, f"chaos {effect}", dry_run):
+            return
+
+        my_gen = get_panic_gen()
+        cfg: dict[str, object] = {
+            "effect": effect,
+            "duration": duration,
+            "intensity": intensity,
+            "screen": screen,
+            "sound": sound,
+            "banner": banner,
+            "text": text,
+            "volumeAction": volume_action,
+            "volumeSteps": volume_steps,
+            "keys": key_pool,
+            "note": viewer,
+        }
+        threading.Thread(target=run_chaos, args=(cfg, effective_delay, my_gen), daemon=True).start()
+        self._send_json(
+            200,
+            {"ok": True, "effect": effect, "duration": duration, "delay": effective_delay},
+        )
+
+    def _handle_pause(self, data: dict[str, object] | None = None) -> None:
+        if data and "paused" in data:
+            raw = str(data.get("paused")).strip().lower()
+            target = raw in ("1", "true", "yes", "on")
+        else:
+            target = not is_paused()
+        paused = set_paused(target)
+        self._send_json(200, {"ok": True, "paused": paused})
+
+    def _status_payload(self) -> dict[str, object]:
+        return {
+            "ok": True,
+            "version": BRIDGE_VERSION,
+            "isAdmin": is_admin(),
+            "paused": is_paused(),
+            "sizeofInput": ctypes.sizeof(INPUT),
+            "flashbang": True,
+            "kill": True,
+            "freeze": True,
+            "chaos": True,
+            "monitors": list_monitors(),
+            "active": get_active_effects(),
+            "logs": get_logs(),
+        }
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
@@ -1404,13 +2151,20 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 200,
                 {
                     "ok": True,
+                    "version": BRIDGE_VERSION,
+                    "isAdmin": is_admin(),
+                    "paused": is_paused(),
                     "sizeofInput": ctypes.sizeof(INPUT),
                     "flashbang": True,
                     "kill": True,
                     "freeze": True,
+                    "chaos": True,
                     "monitors": list_monitors(),
                 },
             )
+            return
+        if parsed.path == "/status":
+            self._send_json(200, self._status_payload())
             return
         if parsed.path == "/monitors":
             self._send_json(200, {"ok": True, "monitors": list_monitors()})
@@ -1422,9 +2176,22 @@ class BridgeHandler(BaseHTTPRequestHandler):
             clear_freeze("http")
             self._send_json(200, {"ok": True, "frozen": False})
             return
-        if parsed.path == "/key":
+        if parsed.path == "/panic":
+            panic_stop("http")
+            self._send_json(200, {"ok": True, "panic": True})
+            return
+        if parsed.path == "/pause":
             qs = parse_qs(parsed.query)
             data: dict[str, object] = {k: v[0] for k, v in qs.items()}
+            self._handle_pause(data if "paused" in data else None)
+            return
+        if parsed.path == "/logs/clear":
+            clear_logs()
+            self._send_json(200, {"ok": True})
+            return
+        if parsed.path == "/key":
+            qs = parse_qs(parsed.query)
+            data = {k: v[0] for k, v in qs.items()}
             self._handle_key(data)
             return
         if parsed.path == "/flashbang":
@@ -1442,6 +2209,11 @@ class BridgeHandler(BaseHTTPRequestHandler):
             data = {k: v[0] for k, v in qs.items()}
             self._handle_freeze(data)
             return
+        if parsed.path == "/chaos":
+            qs = parse_qs(parsed.query)
+            data = {k: v[0] for k, v in qs.items()}
+            self._handle_chaos(data)
+            return
         self._send_json(404, {"ok": False, "error": "Not found"})
 
     def do_POST(self) -> None:
@@ -1450,7 +2222,29 @@ class BridgeHandler(BaseHTTPRequestHandler):
             clear_freeze("http")
             self._send_json(200, {"ok": True, "frozen": False})
             return
-        if parsed.path not in ("/key", "/flashbang", "/kill", "/freeze"):
+        if parsed.path == "/panic":
+            panic_stop("http")
+            self._send_json(200, {"ok": True, "panic": True})
+            return
+        if parsed.path == "/logs/clear":
+            clear_logs()
+            self._send_json(200, {"ok": True})
+            return
+        if parsed.path == "/pause":
+            length = int(self.headers.get("Content-Length") or "0")
+            data: dict[str, object] = {}
+            if 0 < length <= 64 * 1024:
+                body = self.rfile.read(length).decode("utf-8", errors="replace").strip()
+                if body:
+                    try:
+                        decoded = json.loads(body)
+                        if isinstance(decoded, dict):
+                            data = decoded
+                    except json.JSONDecodeError:
+                        pass
+            self._handle_pause(data if "paused" in data else None)
+            return
+        if parsed.path not in ("/key", "/flashbang", "/kill", "/freeze", "/chaos"):
             self._send_json(404, {"ok": False, "error": "Not found"})
             return
 
@@ -1483,26 +2277,30 @@ class BridgeHandler(BaseHTTPRequestHandler):
         if parsed.path == "/freeze":
             self._handle_freeze(data)
             return
+        if parsed.path == "/chaos":
+            self._handle_chaos(data)
+            return
         self._handle_key(data)
 
     def log_message(self, format: str, *args: object) -> None:
-        # Suppress noisy per-request HTTP logs; press_keys logs actions cleanly.
+        # Suppress noisy per-request HTTP logs; log_event logs actions cleanly.
         return
 
 
 def main() -> None:
     server = ThreadingHTTPServer((HOST, PORT), BridgeHandler)
-    print(f"tiklive key bridge listening on http://{HOST}:{PORT}", flush=True)
+    admin_tag = "Administrator" if is_admin() else "Standard User"
+    print(f"tiklive key bridge v{BRIDGE_VERSION} listening on http://{HOST}:{PORT} ({admin_tag})", flush=True)
     print(f"INPUT struct size: {ctypes.sizeof(INPUT)} bytes", flush=True)
     for m in list_monitors():
-        tag = " (primary)" if m["primary"] else ""
-        print(f"  Monitor {m['index']}: {m['width']}x{m['height']} at ({m['x']}, {m['y']}){tag}", flush=True)
+        print(f"  {m['label']} at ({m['x']}, {m['y']})", flush=True)
+    log_event("status", f"Bridge v{BRIDGE_VERSION} ready ({admin_tag})")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nStopped.", flush=True)
     finally:
-        clear_freeze("shutdown")
+        panic_stop("shutdown")
         server.server_close()
 
 
