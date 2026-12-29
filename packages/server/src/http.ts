@@ -38,6 +38,7 @@ import * as Stream from "effect/Stream";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import { HistoryStore } from "./history/HistoryStore.ts";
 import { PointsStore } from "./points/PointsStore.ts";
 import { MediaStore } from "./rules/MediaStore.ts";
 import { RuleEngine } from "./rules/RuleEngine.ts";
@@ -651,6 +652,66 @@ export const routes = (options: HttpOptions = {}) => {
     ),
   );
 
+  // ---- Stream Chat & Gift History ----
+
+  const historyListRoute = HttpRouter.add(
+    "*",
+    "/api/history/:username",
+    guarded((request) =>
+      Effect.gen(function* () {
+        const params = yield* HttpRouter.params;
+        const username = parseUsername(params.username ?? "");
+        if (!username) return jsonError(400, "Invalid username");
+        const storeOpt = yield* Effect.serviceOption(HistoryStore);
+        if (Option.isNone(storeOpt)) return jsonError(503, "History store unavailable");
+        const store = storeOpt.value;
+        switch (request.method) {
+          case "GET": {
+            const sessions = yield* store.list(username);
+            return json({ sessions });
+          }
+          case "DELETE": {
+            const deleted = yield* store.clear(username);
+            return json({ ok: true, deleted });
+          }
+          default:
+            return jsonError(405, "Method not allowed");
+        }
+      }),
+    ),
+  );
+
+  const historySessionRoute = HttpRouter.add(
+    "*",
+    "/api/history/:username/:sessionId",
+    guarded((request) =>
+      Effect.gen(function* () {
+        const params = yield* HttpRouter.params;
+        const username = parseUsername(params.username ?? "");
+        if (!username) return jsonError(400, "Invalid username");
+        const sessionId = decodeURIComponent(params.sessionId ?? "").trim();
+        if (!sessionId || sessionId.length > 120) return jsonError(400, "Invalid session ID");
+        const storeOpt = yield* Effect.serviceOption(HistoryStore);
+        if (Option.isNone(storeOpt)) return jsonError(503, "History store unavailable");
+        const store = storeOpt.value;
+        switch (request.method) {
+          case "GET": {
+            const found = yield* store.get(username, sessionId);
+            if (Option.isNone(found)) return jsonError(404, `No history session ${sessionId}`);
+            return json(found.value);
+          }
+          case "DELETE": {
+            const removed = yield* store.remove(username, sessionId);
+            if (!removed) return jsonError(404, `No history session ${sessionId}`);
+            return json({ ok: true });
+          }
+          default:
+            return jsonError(405, "Method not allowed");
+        }
+      }),
+    ),
+  );
+
   // ---- Sound search (MyInstants) ----
 
   const soundSearchRoute = HttpRouter.add(
@@ -969,6 +1030,8 @@ export const routes = (options: HttpOptions = {}) => {
     pointsRoute,
     pointsSettingsRoute,
     pointsViewerRoute,
+    historyListRoute,
+    historySessionRoute,
     soundSearchRoute,
     importRoute,
     giftCatalog,

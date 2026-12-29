@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpRouter from "effect/http/HttpRouter";
 import { type HttpOptions, routes } from "./http.ts";
+import * as HistoryStore from "./history/HistoryStore.ts";
 import * as PointsStore from "./points/PointsStore.ts";
 import * as MediaStore from "./rules/MediaStore.ts";
 import * as RuleEngine from "./rules/RuleEngine.ts";
@@ -45,14 +46,15 @@ export const layer = (
   const rules = options.dataDir ? RulesStore.layerFile(options.dataDir) : RulesStore.layerMemory();
   const media = options.dataDir ? MediaStore.layerFile(options.dataDir) : MediaStore.layerDisabled;
   const points = options.dataDir ? PointsStore.layerFile(options.dataDir) : PointsStore.layerMemory;
+  const history = options.dataDir ? HistoryStore.layerFile(options.dataDir) : HistoryStore.layerMemory;
   // One engine instance, shared by the sessions and the router (layers are memoized by identity).
   // The engine sends webhook steps with the global fetch.
   const engine = RuleEngine.layer.pipe(Layer.provide(Layer.mergeAll(rules, FetchHttpClient.layer)));
   const sessions = SessionManager.layer(options.sessions).pipe(
-    Layer.provide(Layer.mergeAll(tiktok, engine, points)),
+    Layer.provide(Layer.mergeAll(tiktok, engine, points, history)),
   );
 
   return HttpRouter.serve(routes(options), { disableLogger: !options.logRequests }).pipe(
-    Layer.provide(Layer.mergeAll(sessions, engine, rules, media, points, tiktok, sounds)),
+    Layer.provide(Layer.mergeAll(sessions, engine, rules, media, points, history, tiktok, sounds)),
   );
 };

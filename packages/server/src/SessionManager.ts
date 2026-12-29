@@ -14,6 +14,7 @@ import * as RcMap from "effect/RcMap";
 import * as Scope from "effect/Scope";
 import type * as Socket from "effect/socket/Socket";
 import * as Session from "./Session.ts";
+import { HistoryStore } from "./history/HistoryStore.ts";
 import { PointsStore } from "./points/PointsStore.ts";
 import { RuleEngine } from "./rules/RuleEngine.ts";
 
@@ -55,12 +56,14 @@ export const make = (options: SessionManagerOptions = {}) =>
     // record no points.
     const engine = yield* Effect.serviceOption(RuleEngine);
     const points = yield* Effect.serviceOption(PointsStore);
+    const history = yield* Effect.serviceOption(HistoryStore);
 
     const sessionOptionsFor = (username: string): Session.SessionOptions | undefined => {
-      if (Option.isNone(engine) && Option.isNone(points)) return options.session;
-      // Points first, so a rule that runs on this event already sees the viewer's new total.
+      if (Option.isNone(engine) && Option.isNone(points) && Option.isNone(history)) return options.session;
+      // Record stream history & points first, so rules see updated totals and every live/simulated event is saved.
       const actions = (event: LiveEvent, roomId?: string): Effect.Effect<ReadonlyArray<FiredAction>> =>
         Effect.gen(function* () {
+          if (Option.isSome(history)) yield* history.value.record(username, event, roomId);
           if (Option.isNone(points))
             return Option.isSome(engine) ? yield* engine.value.fire(username, event, {}, roomId) : [];
           yield* points.value.record(username, event);

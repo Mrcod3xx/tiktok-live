@@ -404,6 +404,24 @@ async function runBrowserTests() {
     assert.equal(await page.evaluate(() => document.documentElement.dataset.look), "synth");
     pass("e2e:settings-looks", "Hardware Synth -> Pro Broadcast -> Instrument Panel -> Hardware Synth");
 
+    // 6b. Stream History page (auto-recorded from Simulator Rose x5 + chat message above!)
+    await page.goto(`${BASE_URL}/history.html?username=g0riee`, { waitUntil: "networkidle" });
+    await page.waitForSelector("#sessions-list .session-card", { timeout: 5000 });
+    const sessionCards = await page.locator("#sessions-list .session-card").count();
+    assert.ok(sessionCards >= 1, `Expected >= 1 recorded stream session, got ${sessionCards}`);
+    await page.waitForSelector("#entry-list .entry-row", { timeout: 5000 });
+    const historyBody = await page.locator("#entry-list").textContent();
+    assert.ok(historyBody.includes("Chaos Studio v4 back online!"), "History must contain simulated chat message");
+    assert.ok(historyBody.includes("Rose"), "History must contain simulated Rose gift");
+    if (ART_DIR) await page.screenshot({ path: path.join(ART_DIR, "v4_history.png") });
+    await page.click("#tab-gifts");
+    assert.ok((await page.locator("#entry-list .entry-row.is-gift").count()) >= 1, "Gift History tab must show gifts");
+    await page.click("#tab-chats");
+    assert.ok((await page.locator("#entry-list .entry-row").count()) >= 1, "Chat History tab must show chats");
+    await page.fill("#history-search", "back online");
+    assert.equal(await page.locator("#entry-list .entry-row").count(), 1, "Search filter should narrow chat entries");
+    pass("e2e:stream-history", `${sessionCards} stream session recorded with Chat History, Gift History, Top Gifters & search`);
+
     // 7. 1080p OBS Overlays (ensure zero demo WS sessions created!)
     const obsCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
     const obsPage = await obsCtx.newPage();

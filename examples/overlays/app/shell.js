@@ -14,6 +14,7 @@ export const NAV = Object.freeze([
   { id: "control", label: "PC Control", href: "/control.html", icon: "control" },
   { id: "media", label: "Media", href: "/media.html", icon: "media" },
   { id: "viewers", label: "Viewers", href: "/viewers.html", icon: "viewers" },
+  { id: "history", label: "History", href: "/history.html", icon: "history" },
   { id: "overlays", label: "Overlays", href: "/overlays.html", icon: "overlays" },
   { id: "settings", label: "Settings", href: "/settings.html", icon: "settings" },
 ]);
@@ -308,6 +309,14 @@ const SVG_ICONS = {
   viewers: [
     ["path", { d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.128a4 4 0 0 1 0 7.744M22 21v-2a4 4 0 0 0-3-3.87" }],
     ["circle", { cx: 9, cy: 7, r: 4 }],
+  ],
+  history: [
+    ["path", { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" }],
+    ["path", { d: "M3 3v5h5" }],
+    ["path", { d: "M12 7v5l4 2" }],
+  ],
+  download: [
+    ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" }],
   ],
   plus: [["path", { d: "M5 12h14M12 5v14" }]],
   minus: [["path", { d: "M5 12h14" }]],
