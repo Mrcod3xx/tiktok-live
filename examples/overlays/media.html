@@ -3,11 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Media · tiklive</title>
+    <meta name="color-scheme" content="dark light" />
+    <title>Media · TikLive Broadcast Studio</title>
     <script>
       try {
         var t = localStorage.getItem("tiklive.theme");
-        document.documentElement.dataset.theme = t === "light" || t === "dark" ? t : "system";
+        var l = localStorage.getItem("tiklive.look");
+        var d = localStorage.getItem("tiklive.density");
+        document.documentElement.dataset.theme = t === "light" || t === "dark" || t === "system" ? t : "dark";
+        document.documentElement.dataset.look = l === "broadcast" || l === "synth" || l === "instrument" ? l : "synth";
+        if (d === "compact") document.documentElement.dataset.density = "compact";
       } catch {}
     </script>
     <link rel="icon" href="data:," />

@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1920, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Chaos Meter · OBS Overlay</title>
+    <style>
+      :root {
+        --bg: rgba(17, 19, 23, 0.92);
+        --bezel: rgba(255, 255, 255, 0.14);
+        --ink: #f4f6fa;
+        --muted: #9aa4b8;
+        --accent: #ff7a18;
+        --hot: #f43f5e;
+        --emerald: #4ade80;
+        --font: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        background: transparent;
+        overflow: hidden;
+        font-family: var(--font);
+        color: var(--ink);
+      }
+      .stage {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 48px;
+      }
+      .chassis {
+        width: 780px;
+        padding: 24px 28px;
+        border-radius: 18px;
+        background: var(--bg);
+        border: 2px solid var(--bezel);
+        box-shadow:
+          0 24px 64px rgba(0, 0, 0, 0.65),
+          inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        transform-origin: center center;
+        transition: border-color 180ms ease, box-shadow 180ms ease;
+      }
+      .chassis[data-phase="armed"] {
+        border-color: rgba(244, 63, 94, 0.85);
+        box-shadow:
+          0 0 42px rgba(244, 63, 94, 0.35),
+          0 24px 64px rgba(0, 0, 0, 0.65);
+      }
+      .chassis[data-phase="blasting"] {
+        border-color: #f43f5e;
+        background: rgba(34, 12, 20, 0.96);
+        box-shadow:
+          0 0 64px rgba(244, 63, 94, 0.6),
+          0 24px 64px rgba(0, 0, 0, 0.7);
+      }
+      .top-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 14px;
+      }
+      .title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .kicker {
+        font-family: var(--mono);
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      .payload-pill {
+        padding: 4px 12px;
+        border-radius: 6px;
+        background: rgba(255, 122, 24, 0.18);
+        border: 1px solid rgba(255, 122, 24, 0.55);
+        font-family: var(--mono);
+        font-size: 16px;
+        font-weight: 700;
+        color: #ffd7b5;
+      }
+      .phase-badge {
+        padding: 5px 14px;
+        border-radius: 7px;
+        font-family: var(--mono);
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid var(--bezel);
+      }
+      .chassis[data-phase="armed"] .phase-badge,
+      .chassis[data-phase="blasting"] .phase-badge {
+        background: rgba(244, 63, 94, 0.25);
+        border-color: rgba(244, 63, 94, 0.85);
+        color: #ffd6e0;
+      }
+      .track {
+        display: grid;
+        grid-template-columns: repeat(24, minmax(0, 1fr));
+        gap: 6px;
+        height: 36px;
+        padding: 5px;
+        border-radius: 10px;
+        background: rgba(7, 9, 13, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+      }
+      .seg {
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.08);
+        transition: background-color 140ms ease, box-shadow 140ms ease;
+      }
+      .seg.lit {
+        background: var(--accent);
+        box-shadow: 0 0 12px rgba(255, 122, 24, 0.65);
+      }
+      .seg.hot {
+        background: var(--hot);
+        box-shadow: 0 0 16px rgba(244, 63, 94, 0.85);
+      }
+      .foot-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-top: 14px;
+        font-family: var(--mono);
+      }
+      .readout {
+        font-size: 26px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+      }
+      .sub {
+        font-size: 18px;
+        color: var(--muted);
+      }
+      .blast-banner {
+        display: none;
+        margin-top: 12px;
+        padding: 12px 16px;
+        border-radius: 10px;
+        background: rgba(244, 63, 94, 0.24);
+        border: 2px solid #f43f5e;
+        text-align: center;
+        font-family: var(--mono);
+        font-size: 26px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        color: #ffffff;
+      }
+      .chassis[data-phase="blasting"] .blast-banner {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <div class="chassis" id="chassis" data-phase="filling">
+        <div class="top-row">
+          <div class="title-wrap">
+            <span class="kicker">CHAOS METER</span>
+            <span class="payload-pill" id="payload-label">PC Flashbang</span>
+          </div>
+          <span class="phase-badge" id="phase-badge">FILLING</span>
+        </div>
+        <div class="track" id="track"></div>
+        <div class="foot-row">
+          <span class="readout" id="readout">0 / 20 ROSES</span>
+          <span class="sub" id="pct">0% · BOMBS 0</span>
+        </div>
+        <div class="blast-banner" id="blast-banner">GOAL BOMB DETONATED!</div>
+      </div>
+    </div>
+
+    <script type="module">
+      import { TikLive } from "/tiklive.js";
+      import {
+        METER_METRICS,
+        normalizeMeterConfig,
+        createMeterState,
+        advanceMeter,
+        resetMeter,
+        getGoalBombPayload,
+      } from "/app/studio-logic.js";
+
+      const params = new URLSearchParams(location.search);
+      const isDemo = params.get("demo") === "1";
+      const isPreview = params.get("preview") === "1";
+      const rawScale = params.has("scale") ? Number(params.get("scale")) : NaN;
+      const scale = Number.isFinite(rawScale) && rawScale > 0 ? Math.min(2.2, Math.max(0.5, rawScale)) : isPreview ? 1.85 : 1;
+
+      const chassis = document.getElementById("chassis");
+      chassis.style.transform = `scale(${scale})`;
+
+      const track = document.getElementById("track");
+      for (let i = 0; i < 24; i++) {
+        const s = document.createElement("span");
+        s.className = "seg";
+        track.append(s);
+      }
+
+      let config = normalizeMeterConfig({
+        metric: params.get("metric") || "roses",
+        target: params.get("target") || 20,
+        payloadId: params.get("payload") || "flashbang",
+      });
+      let state = createMeterState(config);
+
+      function render() {
+        const metricDef = METER_METRICS.find((m) => m.id === config.metric) || METER_METRICS[0];
+        const payloadDef = getGoalBombPayload(config.payloadId);
+        const pct = Math.min(100, Math.round((state.current / Math.max(1, state.target)) * 100));
+        chassis.dataset.phase = state.status;
+        document.getElementById("payload-label").textContent = payloadDef.label;
+        document.getElementById("phase-badge").textContent = state.status.toUpperCase();
+        document.getElementById("readout").textContent = `${state.current} / ${state.target} ${metricDef.unit}`;
+        document.getElementById("pct").textContent = `${pct}% · BOMBS ${state.bombsFired || 0}`;
+        document.getElementById("blast-banner").textContent = `GOAL BOMB: ${payloadDef.label.toUpperCase()}!`;
+        const lit = Math.round((pct / 100) * 24);
+        const segs = track.children;
+        for (let i = 0; i < segs.length; i++) {
+          segs[i].classList.toggle("lit", i < lit && pct < 85);
+          segs[i].classList.toggle("hot", i < lit && pct >= 85);
+        }
+      }
+      render();
+
+      const ch = typeof BroadcastChannel === "function" ? new BroadcastChannel("tiklive-chaos-meter") : null;
+      ch?.addEventListener("message", (e) => {
+        const msg = e.data;
+        if (!msg || typeof msg !== "object") return;
+        if (msg.config) config = normalizeMeterConfig(msg.config);
+        if (msg.state) state = { ...state, ...msg.state };
+        render();
+      });
+
+      if (isDemo) {
+        const steps = [4, 5, 5, 4, 2];
+        let idx = 0;
+        setInterval(() => {
+          if (state.status === "blasting") {
+            state = resetMeter(state, config, { keepBombs: true });
+            idx = 0;
+          } else {
+            const res = advanceMeter(state, steps[idx % steps.length], "Demo", config);
+            state = res.state;
+            idx += 1;
+          }
+          render();
+        }, 1100);
+      } else {
+        const live = new TikLive({ events: ["gift", "like"] });
+        const onIncoming = (event) => {
+          if (event.type === "gift" && event.streaking) return;
+          let delta = 0;
+          if (event.type === "gift") {
+            const isRose = event.giftId === 5655 || /rose/i.test(String(event.giftName || ""));
+            if (config.metric === "roses" && isRose) delta = Math.max(1, Number(event.repeatCount) || 1);
+            else if (config.metric === "coins") delta = Math.max(1, Number(event.totalDiamonds) || 1);
+            else if (config.metric === "gifts") delta = Math.max(1, Number(event.repeatCount) || 1);
+          } else if (event.type === "like" && config.metric === "likes") {
+            delta = Math.max(1, Number(event.count ?? event.likeCount) || 1);
+          }
+          if (delta <= 0) return;
+          const res = advanceMeter(state, delta, event?.user?.nickname || "Chat", config);
+          state = res.state;
+          render();
+          if (res.triggered) {
+            setTimeout(() => {
+              state = resetMeter(state, config, { keepBombs: true });
+              render();
+            }, 3000);
+          }
+        };
+        live.on("gift", onIncoming);
+        live.on("like", onIncoming);
+      }
+    </script>
+  </body>
+</html>

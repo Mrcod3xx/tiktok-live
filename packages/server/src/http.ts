@@ -285,6 +285,26 @@ export const routes = (options: HttpOptions = {}) => {
 
   const health = HttpRouter.add("GET", "/api/health", json({ ok: true, protocolVersion: PROTOCOL_VERSION }));
 
+  const bridgeStatusRoute = HttpRouter.add(
+    "GET",
+    "/api/bridge/status",
+    guarded(() =>
+      Effect.promise(async () => {
+        try {
+          const res = await fetch("http://127.0.0.1:8787/status", {
+            cache: "no-store",
+            signal: AbortSignal.timeout(1500),
+          });
+          if (!res.ok) return json({ online: false });
+          const data = (await res.json()) as Record<string, unknown>;
+          return json({ online: true, ...data });
+        } catch {
+          return json({ online: false });
+        }
+      }),
+    ),
+  );
+
   const listSessions = HttpRouter.add(
     "GET",
     "/api/sessions",
@@ -938,6 +958,7 @@ export const routes = (options: HttpOptions = {}) => {
 
   return Layer.mergeAll(
     health,
+    bridgeStatusRoute,
     listSessions,
     sessionRoute,
     simulateRoute,

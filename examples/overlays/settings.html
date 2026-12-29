@@ -3,25 +3,75 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Settings · tiklive</title>
+    <meta name="color-scheme" content="dark light" />
+    <title>Settings · TikLive Broadcast Studio</title>
     <script>
       try {
         var t = localStorage.getItem("tiklive.theme");
-        document.documentElement.dataset.theme = t === "light" || t === "dark" ? t : "system";
+        var l = localStorage.getItem("tiklive.look");
+        var d = localStorage.getItem("tiklive.density");
+        document.documentElement.dataset.theme = t === "light" || t === "dark" || t === "system" ? t : "dark";
+        document.documentElement.dataset.look = l === "broadcast" || l === "synth" || l === "instrument" ? l : "synth";
+        if (d === "compact") document.documentElement.dataset.density = "compact";
       } catch {}
     </script>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/app/app.css" />
     <style>
       #username-form .input {
-        width: 200px;
+        width: 210px;
       }
       #username-edit {
         align-items: flex-end;
       }
       .row-value {
-        font-weight: 500;
+        font-weight: 600;
         font-variant-numeric: tabular-nums;
+      }
+      .look-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        width: 100%;
+      }
+      .look-card {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 12px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--line-strong);
+        background: var(--field);
+        text-align: left;
+        transition:
+          border-color 140ms var(--ease),
+          box-shadow 140ms var(--ease);
+      }
+      .look-card:hover {
+        border-color: var(--accent);
+      }
+      .look-card[aria-pressed="true"] {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        box-shadow: var(--glow-cyan);
+      }
+      .look-swatches {
+        display: flex;
+        gap: 5px;
+      }
+      .look-swatch {
+        width: 16px;
+        height: 16px;
+        border-radius: 4px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+      }
+      .look-name {
+        font-weight: 700;
+        font-size: 13.5px;
+      }
+      .look-desc {
+        font-size: 12px;
+        color: var(--muted);
       }
     </style>
   </head>
@@ -34,7 +84,7 @@
           <h1 class="sr-only">Settings</h1>
 
           <section class="section" aria-labelledby="sec-account">
-            <h2 class="section-title" id="sec-account">TikTok account</h2>
+            <h2 class="section-title" id="sec-account">TikTok Account</h2>
             <div class="group">
               <div class="row">
                 <div class="row-text">
@@ -78,34 +128,38 @@
             </div>
           </section>
 
-          <section class="section" aria-labelledby="sec-sounds">
-            <h2 class="section-title" id="sec-sounds">Sounds</h2>
-            <div class="group">
-              <div class="row">
-                <div class="row-text">
-                  <div class="row-title">Action sounds</div>
-                  <div class="row-desc">
-                    The actions player overlay plays action sounds and speech. Add it to OBS as a browser
-                    source (see Overlays).
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
           <section class="section" aria-labelledby="sec-appearance">
-            <h2 class="section-title" id="sec-appearance">Appearance</h2>
+            <h2 class="section-title" id="sec-appearance">Studio Appearance</h2>
             <div class="group">
+              <div class="row" style="flex-direction: column; align-items: stretch; gap: 10px">
+                <div class="row-text">
+                  <div class="row-title">Studio Look</div>
+                  <div class="row-desc">Switch between hardware and broadcast console visual themes.</div>
+                </div>
+                <div class="look-grid" id="look-grid" role="group" aria-label="Studio Look"></div>
+              </div>
               <div class="row">
                 <div class="row-text">
-                  <div class="row-title">Theme</div>
-                  <div class="row-desc">Follows your system setting unless you choose one here.</div>
+                  <div class="row-title">Color Mode</div>
+                  <div class="row-desc">Dark is tuned for streaming monitors; Light or System also supported.</div>
                 </div>
                 <div class="row-control">
                   <div class="segmented" role="radiogroup" aria-label="Theme">
-                    <label><input type="radio" name="theme" value="system" /> System</label>
-                    <label><input type="radio" name="theme" value="light" /> Light</label>
                     <label><input type="radio" name="theme" value="dark" /> Dark</label>
+                    <label><input type="radio" name="theme" value="light" /> Light</label>
+                    <label><input type="radio" name="theme" value="system" /> System</label>
+                  </div>
+                </div>
+              </div>
+              <div class="row">
+                <div class="row-text">
+                  <div class="row-title">Layout Density</div>
+                  <div class="row-desc">Compact packs more controls onto secondary stream monitors.</div>
+                </div>
+                <div class="row-control">
+                  <div class="segmented" role="radiogroup" aria-label="Density">
+                    <label><input type="radio" name="density" value="comfortable" /> Comfortable</label>
+                    <label><input type="radio" name="density" value="compact" /> Compact</label>
                   </div>
                 </div>
               </div>
@@ -117,32 +171,26 @@
             <div class="group">
               <div class="row">
                 <div class="row-text">
-                  <div class="row-title">Version</div>
-                  <div class="row-desc">The tiklive server this page is connected to.</div>
+                  <div class="row-title">Server Version</div>
+                  <div class="row-desc">The local tiklive server this studio is connected to.</div>
                 </div>
                 <div class="row-control">
-                  <span class="row-value" id="version">—</span>
+                  <span class="row-value mono" id="version">—</span>
                 </div>
               </div>
               <div class="row">
                 <div class="row-text">
-                  <div class="row-title">Data folder</div>
+                  <div class="row-title">Data Folder</div>
                   <div class="row-desc" id="data-desc"></div>
                 </div>
               </div>
               <div class="row">
                 <div class="row-text">
-                  <div class="row-title">Docs</div>
-                  <div class="row-desc">Guides, the protocol and the source code on GitHub.</div>
+                  <div class="row-title">PC Bridge Setup</div>
+                  <div class="row-desc">View the quick-start checklist for Start-TikLive.bat & Safe Anti-Cheat.</div>
                 </div>
                 <div class="row-control">
-                  <a
-                    class="btn btn-small"
-                    href="https://github.com/talkaboutdesign/tiklive"
-                    target="_blank"
-                    rel="noreferrer"
-                    >Open on GitHub</a
-                  >
+                  <button class="btn btn-small" type="button" id="open-setup-btn">Open Setup Guide</button>
                 </div>
               </div>
             </div>
@@ -165,6 +213,11 @@
         onHello,
         getTheme,
         setTheme,
+        getLook,
+        setLook,
+        getDensity,
+        setDensity,
+        openSetupGuide,
         toast,
         el,
       } from "/app/shell.js";
@@ -172,7 +225,7 @@
       const $ = (id) => document.getElementById(id);
       mountShell({ page: "settings", crumbs: ["Settings"] });
 
-      // ---- TikTok account ----
+      // ---- TikTok Account ----
       const view = $("username-view");
       const edit = $("username-edit");
       const input = $("username-input");
@@ -227,7 +280,6 @@
       });
       renderUsername();
 
-      // The pill names the state, so the description says what it means.
       const statusDetail = (status) => {
         if (!status) return "Set a username to connect.";
         switch (status.state) {
@@ -250,7 +302,60 @@
         $("status-pill").replaceChildren(pill(status ? status.state : "idle"));
       });
 
-      // ---- Appearance ----
+      // ---- Studio Look ----
+      const LOOK_OPTIONS = [
+        {
+          id: "synth",
+          name: "Hardware Synth",
+          desc: "Matte charcoal console + amber/orange hardware pads (Default)",
+          swatches: ["#111317", "#20242c", "#ff7a18"],
+        },
+        {
+          id: "broadcast",
+          name: "Pro Broadcast",
+          desc: "Obsidian glass panels + neon cyan studio accents",
+          swatches: ["#0b0e14", "#182030", "#22d3ee"],
+        },
+        {
+          id: "instrument",
+          name: "Instrument Panel",
+          desc: "Deep avionics navy + brass/gold readouts",
+          swatches: ["#0b1220", "#192a45", "#d4a72c"],
+        },
+      ];
+
+      function renderLooks() {
+        const cur = getLook();
+        $("look-grid").replaceChildren(
+          ...LOOK_OPTIONS.map((opt) => {
+            const btn = el(
+              "button",
+              {
+                type: "button",
+                class: "look-card",
+                "data-look-id": opt.id,
+                "aria-pressed": String(cur === opt.id),
+              },
+              el(
+                "span",
+                { class: "look-swatches" },
+                ...opt.swatches.map((c) => el("span", { class: "look-swatch", style: `background:${c}` })),
+              ),
+              el("span", { class: "look-name" }, opt.name),
+              el("span", { class: "look-desc" }, opt.desc),
+            );
+            btn.addEventListener("click", () => {
+              setLook(opt.id);
+              renderLooks();
+              toast(`Studio Look: ${opt.name}`);
+            });
+            return btn;
+          }),
+        );
+      }
+      renderLooks();
+
+      // ---- Theme & Density ----
       const themes = document.querySelectorAll('input[name="theme"]');
       const showTheme = () => {
         for (const radio of themes) radio.checked = radio.value === getTheme();
@@ -261,21 +366,35 @@
         });
       }
       showTheme();
+
+      const densities = document.querySelectorAll('input[name="density"]');
+      const showDensity = () => {
+        for (const radio of densities) radio.checked = radio.value === getDensity();
+      };
+      for (const radio of densities) {
+        radio.addEventListener("change", () => {
+          if (radio.checked) setDensity(radio.value);
+        });
+      }
+      showDensity();
+
       window.addEventListener("storage", (event) => {
         if (event.key === null || event.key === "tiklive.theme") showTheme();
+        if (event.key === null || event.key === "tiklive.look") renderLooks();
+        if (event.key === null || event.key === "tiklive.density") showDensity();
       });
 
       // ---- About ----
       onHello((hello) => {
         $("version").textContent = hello.serverVersion;
       });
-
       $("data-desc").replaceChildren(
         el("span", { class: "mono" }, "~/.tiklive"),
         " by default, or the folder passed to ",
         el("span", { class: "mono" }, "--data-dir"),
         ".",
       );
+      $("open-setup-btn").addEventListener("click", () => openSetupGuide());
     </script>
   </body>
 </html>

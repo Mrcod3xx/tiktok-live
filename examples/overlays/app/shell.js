@@ -1,98 +1,6 @@
 /**
- * tiklive app shell: the shared module for the dashboard, actions and settings pages.
- * Plain ES module, no build step. Styles are in ./app.css.
- *
- * ## Page setup
- *
- * Put this in <head>, before the stylesheet, so the saved theme applies with no flash:
- *
- *   <script>try{var t=localStorage.getItem("tiklive.theme");document.documentElement.dataset.theme=t==="light"||t==="dark"?t:"system"}catch{}</script>
- *   <link rel="stylesheet" href="/app/app.css" />
- *
- * (The same text is exported as THEME_SNIPPET.) Then, in <body>, this skeleton:
- *
- *   <div class="app">
- *     <aside id="sidebar"></aside>
- *     <main id="main">
- *       <header id="page-header"></header>
- *       <div class="page" id="page">…page content…</div>
- *     </main>
- *   </div>
- *
- * and a module script:
- *
- *   <script type="module">
- *     import { mountShell } from "/app/shell.js";
- *     mountShell({ page: "settings", crumbs: ["Settings"] });
- *   </script>
- *
- * ## Exports
- *
- * Constants
- *   USERNAME              RegExp for a valid TikTok username (copied from the dashboard).
- *   INVALID_USERNAME      The message shown for an invalid username.
- *   NAV                   The sidebar's nav items: { id, label, href, icon }.
- *   THEME_SNIPPET         The head script above, as a string.
- *   token                 The page's ?token= value, or "".
- *
- * DOM helpers
- *   el(tag, props, ...children)   Builds an element. Strings become text nodes, never HTML.
- *                                 props: attributes; class; null/undefined/false are skipped.
- *   img(src, props)               An <img> for a safe http(s) URL, or null. Hides itself on error.
- *   safeUrl(u)                    The absolute http(s) URL for u (relative to this page), or "".
- *   avatar(url, name, size)       Profile picture over a letter. size: "" | "sm" | "lg".
- *   profileUrl(uniqueId)          The TikTok profile page for a @handle, or "" when there's none.
- *   profileLink(uniqueId, props, ...children)
- *                                 An <a> (class profile-link) that opens the profile in a new tab, or
- *                                 a <span> when there's no handle.
- *   pill(state)                   Status pill. state: live | waiting | connecting | error | idle.
- *   icon(name, size)              Inline SVG: dashboard | actions | overlays | settings | speaker |
- *                                 speakerOff | menu | external | video | filters | silence | volume | muted |
- *                                 mod | friend | gift | arrowDown | close | retry | media | mic | stop | play |
- *                                 pause | upload | pencil | trash | viewers | plus | minus.
- *   debounce(fn, ms)              Delayed call. Has .cancel().
- *   toast(message, { error })     Shows a short notice at the bottom. Auto-hides after 3 s.
- *
- * Network
- *   api(path, { method, json, body, headers })
- *                                 fetch with the Bearer token. json is sent as JSON, and the
- *                                 response is parsed as JSON (null when empty). Non-2xx throws an
- *                                 Error with the server's message, plus .status and .data.
- *   errorMessage(res)             The message text from a failed fetch Response (async).
- *   withToken(path)               Appends ?token= or &token= when a token is set.
- *
- * Username
- *   normalizeUsername(input)      Trims, strips @ and tiktok.com/@ links, lowercases.
- *   getUsername()                 ?username= first, then the saved name. Normalized and valid, or "".
- *   saveUsername(input)           Validates and saves the name, and removes ?username= from the
- *                                 address bar. Returns the normalized name. Throws Error with
- *                                 INVALID_USERNAME when invalid. Updates the sidebar and all
- *                                 other open tabs.
- *   onUsernameChange(cb)          Calls cb(newName) when the username changes in this window or
- *                                 another. Returns an unsubscribe function.
- *
- * Connection status (one shared status socket per page, opened by the shell)
- *   onStatus(cb)                  Calls cb(status) now and on each change. status is a
- *                                 SessionStatus, or null when there's no username. Returns an
- *                                 unsubscribe function.
- *   describeStatus(status)        Short text: "Live · 1,234 viewers", "Offline — waiting",
- *                                 "Connecting…", "Error", "Not connected".
- *   onHello(cb)                   Calls cb(hello) when the server greets us. hello.serverVersion is
- *                                 the server version. Called now if already known. Returns an unsubscribe.
- *
- * Theme
- *   getTheme()                    "system" | "light" | "dark" (default "system").
- *   setTheme(theme)               Saves and applies the theme at once. Throws on an unknown value.
- *
- * Window
- *   mountShell({ page, crumbs, actions })
- *                                 page: "dashboard" | "actions" | "media" | "viewers" | "overlays" | "settings" (marks the
- *                                 nav item). crumbs: string[] for the breadcrumb. actions: Node[]
- *                                 for the header's right side. Fills #sidebar and #page-header.
- *                                 Returns { setCrumbs(crumbs), setActions(nodes) }.
- *
- * Sidebar (filled by mountShell): brand; account block (opens your TikTok profile, or / when no name);
- * nav; spacer.
+ * TikLive Broadcast Studio v4 App Shell
+ * Plain ES module, zero build step. Default look: Hardware Synth ("synth"), Dark theme.
  */
 import { TikLive } from "/tiklive.js";
 
@@ -110,17 +18,22 @@ export const NAV = Object.freeze([
   { id: "settings", label: "Settings", href: "/settings.html", icon: "settings" },
 ]);
 
+export const LOOKS = Object.freeze(["synth", "broadcast", "instrument"]);
+export const DENSITIES = Object.freeze(["comfortable", "compact"]);
+export const THEMES = Object.freeze(["dark", "light", "system"]);
+
 export const THEME_SNIPPET =
-  '<script>try{var t=localStorage.getItem("tiklive.theme");document.documentElement.dataset.theme=t==="light"||t==="dark"?t:"system"}catch{}</script>';
+  '<script>try{var t=localStorage.getItem("tiklive.theme");var l=localStorage.getItem("tiklive.look");var d=localStorage.getItem("tiklive.density");document.documentElement.dataset.theme=t==="light"||t==="dark"||t==="system"?t:"dark";document.documentElement.dataset.look=l==="broadcast"||l==="synth"||l==="instrument"?l:"synth";if(d==="compact")document.documentElement.dataset.density="compact";}catch{}</script>';
 
 const USERNAME_KEY = "tiklive.username";
 const THEME_KEY = "tiklive.theme";
-const THEMES = ["system", "light", "dark"];
+const LOOK_KEY = "tiklive.look";
+const DENSITY_KEY = "tiklive.density";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 export const token = new URLSearchParams(location.search).get("token") ?? "";
 
-// ---------- Storage (falls back to memory when localStorage is unavailable) ----------
+// ---------- Storage ----------
 
 const memory = new Map();
 function readStore(key) {
@@ -138,16 +51,14 @@ function writeStore(key, value) {
   }
 }
 
-// ---------- Small helpers ----------
+// ---------- Small Helpers ----------
 
-// Mirrors normalizeUsername() in packages/contracts/src/protocol.ts.
 export function normalizeUsername(input) {
   const trimmed = String(input ?? "").trim();
   const fromUrl = trimmed.match(/tiktok\.com\/@([^/?#]+)/i);
   return (fromUrl?.[1] ?? trimmed).replace(/^@/, "").toLowerCase();
 }
 
-// Only http(s) URLs may reach an <img>. Anything else gives "".
 export function safeUrl(u) {
   try {
     const url = new URL(String(u ?? ""), location.href);
@@ -157,7 +68,6 @@ export function safeUrl(u) {
   }
 }
 
-// Small DOM builder: strings become text nodes, so nothing is parsed as HTML.
 export function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(props)) {
@@ -202,7 +112,6 @@ export function profileLink(uniqueId, props = {}, ...children) {
   );
 }
 
-// A profile picture when there is one, otherwise a circle with the first letter of the name.
 export function avatar(url, name, size = "") {
   const letter = (name || "?").charAt(0).toUpperCase();
   return el("span", { class: `avatar ${size}`.trim(), "aria-hidden": "true" }, letter, img(url, { alt: "" }));
@@ -228,6 +137,7 @@ const SVG_ICONS = {
     ["rect", { x: 14, y: 14, width: 7, height: 7, rx: 1.5 }],
   ],
   actions: [["path", { d: "M13 2 4 14h7l-1 8 9-12h-7l1-8z" }]],
+  zap: [["path", { d: "M13 2 4 14h7l-1 8 9-12h-7l1-8z" }]],
   control: [
     ["rect", { x: 2, y: 6, width: 20, height: 12, rx: 3 }],
     ["path", { d: "M6 12h4M8 10v4M15 11h.01M18 13h.01" }],
@@ -236,11 +146,18 @@ const SVG_ICONS = {
     ["rect", { x: 2, y: 3, width: 20, height: 14, rx: 2 }],
     ["path", { d: "M8 21h8M12 17v4" }],
   ],
+  monitor: [
+    ["rect", { x: 2, y: 3, width: 20, height: 14, rx: 2 }],
+    ["path", { d: "M8 21h8M12 17v4" }],
+  ],
   settings: [
     ["path", { d: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" }],
     ["circle", { cx: 15, cy: 6, r: 2 }],
     ["circle", { cx: 9, cy: 12, r: 2 }],
     ["circle", { cx: 17, cy: 18, r: 2 }],
+  ],
+  sliders: [
+    ["path", { d: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" }],
   ],
   speaker: [
     ["path", { d: "M11 5 6 9H3v6h3l5 4z" }],
@@ -252,131 +169,153 @@ const SVG_ICONS = {
   ],
   menu: [["path", { d: "M4 6h16M4 12h16M4 18h16" }]],
   external: [["path", { d: "M14 4h6v6M20 4 10 14M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" }]],
-  // From Lucide (ISC license), https://lucide.dev
   filters: [
-    ["path", { d: "M10 5H3" }],
-    ["path", { d: "M12 19H3" }],
-    ["path", { d: "M14 3v4" }],
-    ["path", { d: "M16 17v4" }],
-    ["path", { d: "M21 12h-9" }],
-    ["path", { d: "M21 19h-5" }],
-    ["path", { d: "M21 5h-7" }],
-    ["path", { d: "M8 10v4" }],
-    ["path", { d: "M8 12H3" }],
+    ["path", { d: "M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3" }],
   ],
   silence: [
-    [
-      "path",
-      { d: "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" },
-    ],
+    ["path", { d: "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" }],
     ["path", { d: "M14.084 14.158a3 3 0 0 1-4.242-4.242" }],
-    [
-      "path",
-      { d: "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" },
-    ],
+    ["path", { d: "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" }],
     ["path", { d: "m2 2 20 20" }],
   ],
   mod: [
-    [
-      "path",
-      {
-        d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
-      },
-    ],
+    ["path", { d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" }],
+  ],
+  shield: [
+    ["path", { d: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" }],
+    ["path", { d: "m9 12 2 2 4-4" }],
+  ],
+  flame: [
+    ["path", { d: "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" }],
+  ],
+  coffee: [
+    ["path", { d: "M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" }],
+    ["path", { d: "M6 2v2M10 2v2M14 2v2" }],
+  ],
+  cpu: [
+    ["rect", { x: 4, y: 4, width: 16, height: 16, rx: 2 }],
+    ["rect", { x: 9, y: 9, width: 6, height: 6 }],
+    ["path", { d: "M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3" }],
+  ],
+  gauge: [
+    ["path", { d: "m12 14 4-4" }],
+    ["path", { d: "M3.34 19a10 10 0 1 1 17.32 0" }],
+  ],
+  flashbang: [
+    ["circle", { cx: 12, cy: 12, r: 4 }],
+    ["path", { d: "M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2M20 12h2m-15.66 5.66-1.41 1.41m12.73-12.73 1.41-1.41" }],
+  ],
+  spin: [
+    ["path", { d: "M21 12a9 9 0 1 1-2.64-6.36" }],
+    ["path", { d: "M21 3v6h-6" }],
+  ],
+  snowflake: [
+    ["path", { d: "M12 2v20M2 12h20m-17.07-7.07 14.14 14.14m0-14.14L4.93 19.07" }],
+  ],
+  glitch: [
+    ["rect", { x: 3, y: 4, width: 18, height: 16, rx: 2 }],
+    ["path", { d: "M7 9h6M11 15h6M9 12h8" }],
+  ],
+  invert: [
+    ["path", { d: "M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" }],
+  ],
+  drift: [
+    ["path", { d: "M3 12c2-4 5-4 7 0s5 4 7 0 4-4 4-4" }],
+  ],
+  keyboard: [
+    ["rect", { x: 2, y: 6, width: 20, height: 12, rx: 2 }],
+    ["path", { d: "M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" }],
+  ],
+  power: [
+    ["path", { d: "M12 2v10M18.4 6.6a9 9 0 1 1-12.77.04" }],
+  ],
+  music: [
+    ["path", { d: "M9 18V5l12-2v13" }],
+    ["circle", { cx: 6, cy: 18, r: 3 }],
+    ["circle", { cx: 18, cy: 16, r: 3 }],
+  ],
+  radio: [
+    ["circle", { cx: 12, cy: 12, r: 2 }],
+    ["path", { d: "M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14" }],
+  ],
+  eye: [
+    ["path", { d: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" }],
+    ["circle", { cx: 12, cy: 12, r: 3 }],
+  ],
+  check: [["path", { d: "M20 6 9 17l-5-5" }]],
+  copy: [
+    ["rect", { x: 9, y: 9, width: 13, height: 13, rx: 2 }],
+    ["path", { d: "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" }],
+  ],
+  alertTriangle: [
+    ["path", { d: "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" }],
+    ["path", { d: "M12 9v4M12 17h.01" }],
+  ],
+  award: [
+    ["circle", { cx: 12, cy: 8, r: 6 }],
+    ["path", { d: "M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" }],
+  ],
+  bomb: [
+    ["circle", { cx: 11, cy: 13, r: 8 }],
+    ["path", { d: "M14.35 4.65 16.3 2.7a2.41 2.41 0 0 1 3.4 0l1.6 1.6a2.4 2.4 0 0 1 0 3.4l-1.95 1.95" }],
+  ],
+  sparkles: [
+    ["path", { d: "m12 3 1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3Z" }],
+  ],
+  chevronDown: [["path", { d: "m6 9 6 6 6-6" }]],
+  chevronUp: [["path", { d: "m18 15-6-6-6 6" }]],
+  skip: [
+    ["polygon", { points: "5 4 15 12 5 20 5 4" }],
+    ["line", { x1: 19, y1: 5, x2: 19, y2: 19 }],
+  ],
+  help: [
+    ["circle", { cx: 12, cy: 12, r: 10 }],
+    ["path", { d: "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01" }],
   ],
   friend: [
-    [
-      "path",
-      {
-        d: "M19.414 14.414C21 12.828 22 11.5 22 9.5a5.5 5.5 0 0 0-9.591-3.676.6.6 0 0 1-.818.001A5.5 5.5 0 0 0 2 9.5c0 2.3 1.5 4 3 5.5l5.535 5.362a2 2 0 0 0 2.879.052 2.12 2.12 0 0 0-.004-3 2.124 2.124 0 1 0 3-3 2.124 2.124 0 0 0 3.004 0 2 2 0 0 0 0-2.828l-1.881-1.882a2.41 2.41 0 0 0-3.409 0l-1.71 1.71a2 2 0 0 1-2.828 0 2 2 0 0 1 0-2.828l2.823-2.762",
-      },
-    ],
+    ["path", { d: "M19.414 14.414C21 12.828 22 11.5 22 9.5a5.5 5.5 0 0 0-9.591-3.676.6.6 0 0 1-.818.001A5.5 5.5 0 0 0 2 9.5c0 2.3 1.5 4 3 5.5l5.535 5.362a2 2 0 0 0 2.879.052 2.12 2.12 0 0 0-.004-3 2.124 2.124 0 1 0 3-3 2.124 2.124 0 0 0 3.004 0 2 2 0 0 0 0-2.828l-1.881-1.882a2.41 2.41 0 0 0-3.409 0l-1.71 1.71a2 2 0 0 1-2.828 0 2 2 0 0 1 0-2.828l2.823-2.762" }],
   ],
   gift: [
     ["rect", { x: 3, y: 8, width: 18, height: 4, rx: 1 }],
-    ["path", { d: "M12 8v13" }],
-    ["path", { d: "M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" }],
-    ["path", { d: "M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" }],
+    ["path", { d: "M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" }],
   ],
   arrowDown: [
-    ["path", { d: "M12 5v14" }],
-    ["path", { d: "m19 12-7 7-7-7" }],
+    ["path", { d: "M12 5v14m7-7-7 7-7-7" }],
   ],
-  close: [
-    ["path", { d: "M18 6 6 18" }],
-    ["path", { d: "m6 6 12 12" }],
-  ],
+  close: [["path", { d: "M18 6 6 18M6 6l12 12" }]],
   retry: [
-    ["path", { d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" }],
-    ["path", { d: "M21 3v5h-5" }],
-    ["path", { d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" }],
-    ["path", { d: "M8 16H3v5" }],
+    ["path", { d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5" }],
   ],
-  // From Lucide (ISC license), https://lucide.dev
   media: [
     ["rect", { width: 8, height: 18, x: 3, y: 3, rx: 1 }],
-    ["path", { d: "M7 3v18" }],
-    [
-      "path",
-      {
-        d: "M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z",
-      },
-    ],
+    ["path", { d: "M7 3v18M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z" }],
   ],
   mic: [
-    ["path", { d: "M12 19v3" }],
-    ["path", { d: "M19 10v2a7 7 0 0 1-14 0v-2" }],
+    ["path", { d: "M12 19v3M19 10v2a7 7 0 0 1-14 0v-2" }],
     ["rect", { x: 9, y: 2, width: 6, height: 13, rx: 3 }],
   ],
   stop: [["rect", { x: 3, y: 3, width: 18, height: 18, rx: 2 }]],
-  play: [
-    [
-      "path",
-      {
-        d: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z",
-      },
-    ],
-  ],
+  play: [["path", { d: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" }]],
   pause: [
     ["rect", { x: 14, y: 3, width: 5, height: 18, rx: 1 }],
     ["rect", { x: 5, y: 3, width: 5, height: 18, rx: 1 }],
   ],
-  upload: [
-    ["path", { d: "M12 3v12" }],
-    ["path", { d: "m17 8-5-5-5 5" }],
-    ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }],
-  ],
+  upload: [["path", { d: "M12 3v12m5-7-5-5-5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }]],
   pencil: [
-    [
-      "path",
-      {
-        d: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
-      },
-    ],
+    ["path", { d: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" }],
     ["path", { d: "m15 5 4 4" }],
   ],
-  // From Lucide (ISC license), https://lucide.dev
   viewers: [
-    ["path", { d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" }],
-    ["path", { d: "M16 3.128a4 4 0 0 1 0 7.744" }],
-    ["path", { d: "M22 21v-2a4 4 0 0 0-3-3.87" }],
+    ["path", { d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.128a4 4 0 0 1 0 7.744M22 21v-2a4 4 0 0 0-3-3.87" }],
     ["circle", { cx: 9, cy: 7, r: 4 }],
   ],
-  plus: [
-    ["path", { d: "M5 12h14" }],
-    ["path", { d: "M12 5v14" }],
-  ],
+  plus: [["path", { d: "M5 12h14M12 5v14" }]],
   minus: [["path", { d: "M5 12h14" }]],
   trash: [
-    ["path", { d: "M10 11v6" }],
-    ["path", { d: "M14 11v6" }],
-    ["path", { d: "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" }],
-    ["path", { d: "M3 6h18" }],
-    ["path", { d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" }],
+    ["path", { d: "M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" }],
   ],
 };
 
-// Inline SVG icon, drawn in this file (stroke 2, 24×24 grid).
 export function icon(name, size = 18) {
   const svg = document.createElementNS(SVG_NS, "svg");
   const attrs = {
@@ -423,7 +362,7 @@ export function toast(message, { error = false } = {}) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     toastNode.hidden = true;
-  }, 3000);
+  }, 3200);
 }
 
 // ---------- Network ----------
@@ -433,7 +372,6 @@ export function withToken(path) {
   return `${path}${path.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}`;
 }
 
-// The message from a failed Response: the server's JSON error, or the body text, or the status.
 export async function errorMessage(res) {
   const text = await res.text().catch(() => "");
   try {
@@ -470,7 +408,6 @@ export async function api(path, { method = "GET", json, body, headers = {} } = {
 
 // ---------- Username ----------
 
-// ?username= for this page only, then the saved name. Invalid values count as "no name".
 export function getUsername() {
   const fromUrl = normalizeUsername(new URLSearchParams(location.search).get("username") ?? "");
   if (USERNAME.test(fromUrl)) return fromUrl;
@@ -482,7 +419,6 @@ export function saveUsername(input) {
   const name = normalizeUsername(input);
   if (!USERNAME.test(name)) throw new Error(INVALID_USERNAME);
   writeStore(USERNAME_KEY, name);
-  // A ?username= in the address bar would override the saved name, so drop it.
   const url = new URL(location.href);
   if (url.searchParams.has("username")) {
     url.searchParams.delete("username");
@@ -505,7 +441,7 @@ export function onUsernameChange(cb) {
   };
 }
 
-// ---------- Connection status (one socket for the page) ----------
+// ---------- Connection Status ----------
 
 const bus = new EventTarget();
 function emit(type, detail) {
@@ -538,14 +474,10 @@ function connect(name) {
   }
   const own = new TikLive({ username: name, token, events: [] });
   client = own;
-  // Messages from a socket that has since been replaced are ignored.
   const mine = (handler) => (value) => {
     if (own === client) handler(value);
   };
-  own.on(
-    "status",
-    mine((status) => setStatus(status)),
-  );
+  own.on("status", mine((status) => setStatus(status)));
   own.on(
     "hello",
     mine((hello) => {
@@ -591,24 +523,263 @@ export function onHello(cb) {
   return () => bus.removeEventListener("hello", handler);
 }
 
-// ---------- Theme ----------
+// ---------- Theme, Look & Density ----------
 
 export function getTheme() {
   const saved = readStore(THEME_KEY);
-  return THEMES.includes(saved) ? saved : "system";
+  return THEMES.includes(saved) ? saved : "dark";
 }
-
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
 }
-
 export function setTheme(theme) {
   if (!THEMES.includes(theme)) throw new Error(`Unknown theme: ${theme}`);
   writeStore(THEME_KEY, theme);
   applyTheme(theme);
 }
 
-// ---------- Sidebar and window ----------
+export function getLook() {
+  const saved = readStore(LOOK_KEY);
+  return LOOKS.includes(saved) ? saved : "synth";
+}
+function applyLook(look) {
+  document.documentElement.dataset.look = look;
+}
+export function setLook(look) {
+  if (!LOOKS.includes(look)) throw new Error(`Unknown look: ${look}`);
+  writeStore(LOOK_KEY, look);
+  applyLook(look);
+}
+
+export function getDensity() {
+  const saved = readStore(DENSITY_KEY);
+  return DENSITIES.includes(saved) ? saved : "comfortable";
+}
+function applyDensity(density) {
+  if (density === "compact") document.documentElement.dataset.density = "compact";
+  else delete document.documentElement.dataset.density;
+}
+export function setDensity(density) {
+  if (!DENSITIES.includes(density)) throw new Error(`Unknown density: ${density}`);
+  writeStore(DENSITY_KEY, density);
+  applyDensity(density);
+}
+
+// ---------- Global Live Event Simulator (<dialog closedby="any">) ----------
+
+const SIM_GIFTS = [
+  { giftId: 5655, giftName: "Rose", diamondCount: 1 },
+  { giftId: 5879, giftName: "Doughnut", diamondCount: 30 },
+  { giftId: 6064, giftName: "Galaxy", diamondCount: 1000 },
+  { giftId: 6369, giftName: "Lion", diamondCount: 29999 },
+];
+
+let simDialog = null;
+let simCombo = 1;
+
+async function emitSimulatedEvent(event) {
+  const targetUser = getUsername();
+  let deliveredViaServer = false;
+  if (targetUser) {
+    try {
+      await api(`/api/sessions/${encodeURIComponent(targetUser)}/simulate`, {
+        method: "POST",
+        json: event,
+      });
+      deliveredViaServer = true;
+    } catch {
+      // If session isn't active yet, fall back to local studio dispatch below
+    }
+  }
+  if (!deliveredViaServer) {
+    if (typeof BroadcastChannel === "function") {
+      try {
+        const ch = new BroadcastChannel("tiklive-sim");
+        ch.postMessage(event);
+        ch.close();
+        return deliveredViaServer;
+      } catch {}
+    }
+    window.dispatchEvent(new CustomEvent("tiklive:simulated-event", { detail: event }));
+  }
+  return deliveredViaServer;
+}
+
+function ensureSimDialog() {
+  if (simDialog) return simDialog;
+  const closeBtn = el("button", { type: "button", class: "btn btn-ghost btn-small", "aria-label": "Close" }, icon("close", 15));
+  closeBtn.addEventListener("click", () => simDialog.close());
+
+  const comboButtons = [1, 5, 10].map((n) => {
+    const b = el("button", { type: "button", class: "sim-combo-pill", "aria-pressed": String(n === simCombo) }, `×${n}`);
+    b.addEventListener("click", () => {
+      simCombo = n;
+      for (const btn of comboButtons) btn.setAttribute("aria-pressed", String(btn === b));
+    });
+    return b;
+  });
+
+  const simUser = {
+    userId: "0",
+    uniqueId: "sim_viewer",
+    nickname: "SimViewer",
+    profilePictureUrl: "",
+  };
+
+  const giftBtns = SIM_GIFTS.map((g) => {
+    const b = el(
+      "button",
+      { type: "button", class: "sim-gift-btn" },
+      el("span", {}, g.giftName),
+      el("span", { class: "badge" }, `${g.diamondCount}c`),
+    );
+    b.addEventListener("click", async () => {
+      const evt = {
+        type: "gift",
+        timestamp: Date.now(),
+        user: simUser,
+        giftId: g.giftId,
+        giftName: g.giftName,
+        giftImageUrl: "",
+        diamondCount: g.diamondCount,
+        repeatCount: simCombo,
+        totalDiamonds: g.diamondCount * simCombo,
+        streaking: false,
+        groupId: "0",
+      };
+      await emitSimulatedEvent(evt);
+      toast(`Simulated ${g.giftName} ×${simCombo}`);
+    });
+    return b;
+  });
+
+  const followBtn = el("button", { type: "button", class: "btn btn-small" }, icon("friend", 13), "Follow");
+  followBtn.addEventListener("click", async () => {
+    await emitSimulatedEvent({
+      type: "follow",
+      timestamp: Date.now(),
+      user: simUser,
+    });
+    toast("Simulated Follow");
+  });
+
+  const likeBtn = el("button", { type: "button", class: "btn btn-small" }, icon("sparkles", 13), "+50 Likes");
+  likeBtn.addEventListener("click", async () => {
+    await emitSimulatedEvent({
+      type: "like",
+      timestamp: Date.now(),
+      user: simUser,
+      likeCount: 50,
+      totalLikeCount: 50,
+    });
+    toast("Simulated +50 Likes");
+  });
+
+  const chatInput = el("input", {
+    type: "text",
+    id: "tiklive-sim-chat",
+    class: "input",
+    placeholder: "Type simulated chat message…",
+    autocomplete: "off",
+  });
+  const chatForm = el(
+    "form",
+    { class: "sim-chat-form" },
+    chatInput,
+    el("button", { type: "submit", class: "btn btn-primary btn-small" }, "Send"),
+  );
+  chatForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = chatInput.value.trim();
+    if (!text) return;
+    await emitSimulatedEvent({
+      type: "chat",
+      timestamp: Date.now(),
+      user: simUser,
+      comment: text,
+      emotes: [],
+    });
+    chatInput.value = "";
+    toast("Simulated chat sent");
+  });
+
+  simDialog = el(
+    "dialog",
+    { class: "sim-drawer", closedby: "any", "aria-label": "Live Event Simulator" },
+    el(
+      "div",
+      { class: "dialog-head" },
+      el("span", { class: "dialog-title" }, icon("radio", 15), "Live Event Simulator"),
+      closeBtn,
+    ),
+    el(
+      "div",
+      { class: "dialog-body" },
+      el(
+        "div",
+        { class: "sim-combo-row" },
+        el("span", { class: "hint" }, "Combo multiplier for gifts"),
+        el("div", { class: "sim-combo-pills" }, ...comboButtons),
+      ),
+      el("div", { class: "sim-gift-grid" }, ...giftBtns),
+      el("div", { class: "sim-quick-row" }, followBtn, likeBtn),
+      chatForm,
+    ),
+  );
+  document.body.append(simDialog);
+  return simDialog;
+}
+
+export function openSimulator() {
+  const d = ensureSimDialog();
+  if (!d.open) d.showModal();
+}
+
+// ---------- Quick Setup Guide (<dialog closedby="any">) ----------
+
+let setupDialog = null;
+export function openSetupGuide() {
+  if (!setupDialog) {
+    const closeBtn = el("button", { type: "button", class: "btn btn-ghost btn-small", "aria-label": "Close" }, icon("close", 15));
+    closeBtn.addEventListener("click", () => setupDialog.close());
+    setupDialog = el(
+      "dialog",
+      { class: "setup-dialog", closedby: "any", "aria-label": "PC Bridge Quick Setup" },
+      el(
+        "div",
+        { class: "dialog-head" },
+        el("span", { class: "dialog-title" }, icon("help", 15), "PC Bridge Setup"),
+        closeBtn,
+      ),
+      el(
+        "div",
+        { class: "dialog-body" },
+        el(
+          "div",
+          { class: "setup-step" },
+          el("span", { class: "setup-num" }, "1"),
+          el("div", {}, el("div", { class: "row-title" }, "Launch Start-TikLive.bat"), el("div", { class: "row-desc" }, "Right-click Start-TikLive.bat on your Desktop and run as Administrator so both the TikLive server (8080) and PC Bridge v3 (8787) start together.")),
+        ),
+        el(
+          "div",
+          { class: "setup-step" },
+          el("span", { class: "setup-num" }, "2"),
+          el("div", {}, el("div", { class: "row-title" }, "Verify Bridge Connected"), el("div", { class: "row-desc" }, "The Dashboard indicator turns green automatically within 2 seconds once 127.0.0.1:8787 is listening.")),
+        ),
+        el(
+          "div",
+          { class: "setup-step" },
+          el("span", { class: "setup-num" }, "3"),
+          el("div", {}, el("div", { class: "row-title" }, "Keep Anti-Cheat Games Safe"), el("div", { class: "row-desc" }, "Leave Auto-Detect ON so Valorant, Fortnite, and Blood Strike lock to Safe Anti-Cheat automatically while desktop tests stay in Full Chaos.")),
+        ),
+      ),
+    );
+    document.body.append(setupDialog);
+  }
+  if (!setupDialog.open) setupDialog.showModal();
+}
+
+// ---------- Sidebar and Shell ----------
 
 let sidebarAccount = null;
 
@@ -623,7 +794,7 @@ function renderAccount() {
     slot.replaceChildren(avatar("", ""));
     name.textContent = "Set your TikTok username";
     dot.dataset.state = "idle";
-    text.textContent = "Open the dashboard to get started";
+    text.textContent = "Open Dashboard to start";
     return;
   }
   const owner = lastStatus?.owner;
@@ -667,37 +838,33 @@ function buildSidebar(sidebar, page) {
           href: withToken(item.href),
           "aria-current": item.id === page ? "page" : false,
         },
-        icon(item.icon, 18),
+        icon(item.icon, 17),
         el("span", {}, item.label),
       ),
     ),
   );
 
-  const parts = [
+  sidebar.replaceChildren(
     el(
       "div",
       { class: "sb-top" },
       el("a", { class: "brand", href: withToken("/") }, "tik", el("span", {}, "live")),
+      el("span", { class: "brand-tag" }, "STUDIO v4"),
     ),
     account.link,
     nav,
     el("div", { class: "sb-spacer" }),
-  ];
-  sidebar.replaceChildren(...parts);
+  );
   renderAccount();
   onStatus(() => renderAccount());
 }
 
-/**
- * Fills #sidebar and #page-header for the page. See the module comment for the expected markup.
- * @returns {{ setCrumbs: (crumbs: string[]) => void, setActions: (nodes: Node[]) => void }}
- */
 export function mountShell({ page, crumbs = [], actions = [] } = {}) {
   const sidebar = document.getElementById("sidebar");
   const header = document.getElementById("page-header");
   const main = document.getElementById("main");
   if (!sidebar || !header || !main) {
-    throw new Error("mountShell needs #sidebar, #main and #page-header. See app/shell.js.");
+    throw new Error("mountShell needs #sidebar, #main and #page-header.");
   }
   const app = sidebar.closest(".app") ?? document.body;
 
@@ -716,6 +883,19 @@ export function mountShell({ page, crumbs = [], actions = [] } = {}) {
     },
     icon("menu", 18),
   );
+  const simTrigger = el(
+    "button",
+    {
+      type: "button",
+      id: "tiklive-sim-trigger",
+      class: "btn btn-small btn-sim",
+      title: "Open Live Event Simulator",
+    },
+    icon("radio", 14),
+    el("span", {}, "Simulate"),
+  );
+  simTrigger.addEventListener("click", () => openSimulator());
+
   const setDrawer = (open) => {
     app.classList.toggle("drawer-open", open);
     scrim.hidden = !open;
@@ -742,18 +922,22 @@ export function mountShell({ page, crumbs = [], actions = [] } = {}) {
       ...list.map((text, i) => el("li", i === list.length - 1 ? { "aria-current": "page" } : {}, text)),
     );
   };
-  const setActions = (nodes) => actionBox.replaceChildren(...nodes);
+  const setActions = (nodes) => actionBox.replaceChildren(...nodes, simTrigger);
   setCrumbs(crumbs);
   setActions(actions);
   return { setCrumbs, setActions };
 }
 
-// ---------- Module setup (runs once per page) ----------
+// ---------- Init ----------
 
 applyTheme(getTheme());
+applyLook(getLook());
+applyDensity(getDensity());
 connect(getUsername());
 window.addEventListener("tiklive:username", syncUsername);
 window.addEventListener("storage", (event) => {
   if (event.key === null || event.key === USERNAME_KEY) syncUsername();
   if (event.key === null || event.key === THEME_KEY) applyTheme(getTheme());
+  if (event.key === null || event.key === LOOK_KEY) applyLook(getLook());
+  if (event.key === null || event.key === DENSITY_KEY) applyDensity(getDensity());
 });

@@ -15,6 +15,7 @@ Examples:
 
 from __future__ import annotations
 
+import argparse
 import collections
 import ctypes
 from ctypes import wintypes
@@ -39,7 +40,10 @@ import winsound
 
 HOST = "127.0.0.1"
 PORT = 8787
-BRIDGE_VERSION = "2.0"
+BRIDGE_VERSION = "3.0"
+MIN_INTENSITY = 0.5
+MAX_INTENSITY = 2.0
+DEFAULT_INTENSITY = 1.0
 DEFAULT_HOLD = 0.15
 DEFAULT_GAP = 0.08
 MAX_HOLD = 10.0
@@ -261,7 +265,253 @@ PROTECTED_PROCESSES = {
     "pythonw.exe",
     "bun.exe",
     "node.exe",
+    "obs64.exe",
+    "obs32.exe",
+    "obs.exe",
+    "chrome.exe",
+    "msedge.exe",
+    "brave.exe",
+    "firefox.exe",
+    "opera.exe",
+    "vivaldi.exe",
+    "discord.exe",
+    "code.exe",
 }
+
+INTENSITY_LOCK = threading.Lock()
+BRIDGE_INTENSITY = DEFAULT_INTENSITY
+
+
+def get_intensity() -> float:
+    with INTENSITY_LOCK:
+        return BRIDGE_INTENSITY
+
+
+def set_intensity(value: object) -> float:
+    global BRIDGE_INTENSITY
+    clamped = round(clamp_float(value, DEFAULT_INTENSITY, MIN_INTENSITY, MAX_INTENSITY), 2)
+    with INTENSITY_LOCK:
+        BRIDGE_INTENSITY = clamped
+    log_event("status", f"intensity set to {int(round(clamped * 100))}%")
+    return clamped
+
+
+def _scale_val(val: float, lo: float, hi: float) -> float:
+    return round(max(lo, min(hi, val * get_intensity())), 2)
+
+
+EFFECT_QUEUE_LOCK = threading.Lock()
+EFFECT_QUEUE: list[dict[str, object]] = []
+EFFECT_QUEUE_SEQ = 0
+
+
+def _queue_add(kind: str, label: str, viewer: str = "", delay: float = 0.0) -> int:
+    global EFFECT_QUEUE_SEQ
+    with EFFECT_QUEUE_LOCK:
+        EFFECT_QUEUE_SEQ += 1
+        item_id = EFFECT_QUEUE_SEQ
+        EFFECT_QUEUE.append(
+            {
+                "id": item_id,
+                "kind": kind,
+                "label": label,
+                "viewer": viewer,
+                "delay": round(delay, 2),
+                "addedAt": time.time(),
+            }
+        )
+        if len(EFFECT_QUEUE) > 40:
+            del EFFECT_QUEUE[:-40]
+        return item_id
+
+
+def _queue_remove(item_id: int) -> None:
+    with EFFECT_QUEUE_LOCK:
+        for i, item in enumerate(EFFECT_QUEUE):
+            if item.get("id") == item_id:
+                del EFFECT_QUEUE[i]
+                break
+
+
+def get_effect_queue() -> list[dict[str, object]]:
+    with EFFECT_QUEUE_LOCK:
+        return list(EFFECT_QUEUE)
+
+
+def skip_effect_queue() -> dict[str, object] | None:
+    skipped = None
+    with EFFECT_QUEUE_LOCK:
+        if EFFECT_QUEUE:
+            skipped = EFFECT_QUEUE.pop(0)
+    try:
+        FLASH_QUEUE.get_nowait()
+    except queue.Empty:
+        pass
+    try:
+        FX_QUEUE.get_nowait()
+    except queue.Empty:
+        pass
+    if skipped:
+        log_event("status", f"skipped queued effect: {skipped.get('label', '')}")
+    return skipped
+
+
+def clear_effect_queue() -> int:
+    with EFFECT_QUEUE_LOCK:
+        cleared = len(EFFECT_QUEUE)
+        EFFECT_QUEUE.clear()
+    cleared += FLASH_QUEUE.qsize() + FX_QUEUE.qsize()
+    _drain_queue(FLASH_QUEUE)
+    _drain_queue(FX_QUEUE)
+    if cleared:
+        log_event("status", f"cleared {cleared} queued effect(s)")
+    return cleared
+
+
+DEFAULT_WATCH_RULES: list[dict[str, str]] = [
+    {"exe": "VALORANT-Win64-Shipping.exe", "label": "VALORANT", "profile": "safe-anticheat"},
+    {"exe": "FortniteClient-Win64-Shipping.exe", "label": "Fortnite", "profile": "safe-anticheat"},
+    {"exe": "BloodStrike.exe", "label": "Blood Strike", "profile": "safe-anticheat"},
+    {"exe": "cs2.exe", "label": "Counter-Strike 2", "profile": "safe-anticheat"},
+    {"exe": "r5apex.exe", "label": "Apex Legends", "profile": "safe-anticheat"},
+    {"exe": "cod.exe", "label": "Call of Duty", "profile": "safe-anticheat"},
+    {"exe": "League of Legends.exe", "label": "League of Legends", "profile": "safe-anticheat"},
+    {"exe": "GenshinImpact.exe", "label": "Genshin Impact", "profile": "safe-anticheat"},
+    {"exe": "RustClient.exe", "label": "Rust", "profile": "safe-anticheat"},
+    {"exe": "RobloxPlayerBeta.exe", "label": "Roblox", "profile": "safe-anticheat"},
+]
+
+SAFETY_LOCK = threading.Lock()
+BRIDGE_SAFETY: dict[str, object] = {
+    "profile": "full-chaos",
+    "autoDetect": True,
+    "watchRules": list(DEFAULT_WATCH_RULES),
+    "blockedCount": 0,
+    "lastBlocked": "",
+}
+
+
+def get_foreground_window_info() -> dict[str, str]:
+    try:
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return {"exe": "", "title": ""}
+        pid = wintypes.DWORD(0)
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        exe = get_process_image_name(int(pid.value)) if pid.value else ""
+        length = user32.GetWindowTextLengthW(hwnd)
+        title = ""
+        if length > 0:
+            buf = ctypes.create_unicode_buffer(min(length + 1, 256))
+            user32.GetWindowTextW(hwnd, buf, len(buf))
+            title = buf.value.strip()
+        return {"exe": exe, "title": title}
+    except Exception:
+        return {"exe": "", "title": ""}
+
+
+def _normalize_safety_profile(raw: object, default: str = "full-chaos") -> str:
+    s = str(raw or "").strip().lower()
+    if s in ("safe-anticheat", "full-chaos", "chill"):
+        return s
+    return default
+
+
+def get_safety_status(active_window: dict[str, str] | None = None) -> dict[str, object]:
+    win = active_window if active_window is not None else get_foreground_window_info()
+    active_exe = str(win.get("exe") or "").strip()
+    active_norm = active_exe.lower()
+    with SAFETY_LOCK:
+        profile = str(BRIDGE_SAFETY.get("profile") or "full-chaos")
+        auto_detect = bool(BRIDGE_SAFETY.get("autoDetect", True))
+        rules = list(BRIDGE_SAFETY.get("watchRules") or [])
+        blocked_count = int(BRIDGE_SAFETY.get("blockedCount") or 0)
+        last_blocked = str(BRIDGE_SAFETY.get("lastBlocked") or "")
+
+    effective = profile
+    auto_enforced = False
+    matched_game = ""
+    if auto_detect and active_norm:
+        for r in rules:
+            r_exe = str(r.get("exe") or "").strip().lower()
+            if r_exe and r_exe == active_norm:
+                target_p = _normalize_safety_profile(r.get("profile"), "safe-anticheat")
+                matched_game = str(r.get("label") or r.get("exe") or active_exe)
+                # Auto-detect escalates safety (e.g. full-chaos -> safe-anticheat)
+                rank = {"chill": 0, "safe-anticheat": 1, "full-chaos": 2}
+                if rank.get(target_p, 1) < rank.get(effective, 2):
+                    effective = target_p
+                    auto_enforced = True
+                break
+
+    return {
+        "profile": profile,
+        "effectiveProfile": effective,
+        "autoDetect": auto_detect,
+        "autoEnforced": auto_enforced,
+        "matchedGame": matched_game,
+        "activeExe": active_exe,
+        "watchRuleCount": len(rules),
+        "blockedCount": blocked_count,
+        "lastBlocked": last_blocked,
+    }
+
+
+def update_safety_config(data: dict[str, object]) -> dict[str, object]:
+    with SAFETY_LOCK:
+        if "profile" in data:
+            BRIDGE_SAFETY["profile"] = _normalize_safety_profile(
+                data.get("profile"), str(BRIDGE_SAFETY.get("profile") or "full-chaos")
+            )
+        if "autoDetect" in data:
+            raw_ad = data.get("autoDetect")
+            if isinstance(raw_ad, bool):
+                BRIDGE_SAFETY["autoDetect"] = raw_ad
+            else:
+                BRIDGE_SAFETY["autoDetect"] = str(raw_ad).strip().lower() not in ("0", "false", "no", "off")
+        if isinstance(data.get("watchRules"), list):
+            cleaned: list[dict[str, str]] = []
+            for item in data["watchRules"][:100]:
+                if not isinstance(item, dict):
+                    continue
+                exe = str(item.get("exe") or "").strip()
+                if not exe:
+                    continue
+                cleaned.append(
+                    {
+                        "exe": exe,
+                        "label": str(item.get("label") or exe).strip()[:80],
+                        "profile": _normalize_safety_profile(
+                            item.get("profile") or item.get("profileId"), "safe-anticheat"
+                        ),
+                    }
+                )
+            BRIDGE_SAFETY["watchRules"] = cleaned
+    status = get_safety_status()
+    log_event(
+        "status",
+        f"safety updated: profile={status['profile']} effective={status['effectiveProfile']} autoDetect={status['autoDetect']}",
+    )
+    return status
+
+
+def check_safety_tier(tier: str, action_label: str) -> tuple[bool, str, dict[str, object]]:
+    status = get_safety_status()
+    eff = str(status["effectiveProfile"])
+    if eff == "chill":
+        reason = f"Blocked {action_label}: Chill Stream mode disables all PC actions."
+    elif eff == "safe-anticheat" and tier == "injected-input":
+        if status["autoEnforced"] and status["matchedGame"]:
+            reason = f"Blocked {action_label}: Safe Anti-Cheat auto-locked for {status['matchedGame']}."
+        else:
+            reason = f"Blocked {action_label}: Safe Anti-Cheat blocks keyboard, mouse, freeze, and kill hooks."
+    else:
+        return True, "", status
+    with SAFETY_LOCK:
+        BRIDGE_SAFETY["blockedCount"] = int(BRIDGE_SAFETY.get("blockedCount") or 0) + 1
+        BRIDGE_SAFETY["lastBlocked"] = reason
+    log_event("status", reason)
+    return False, reason, status
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
@@ -1745,9 +1995,35 @@ def clamp_int(value: object, default: int, lo: int, hi: int) -> int:
 
 
 class BridgeHandler(BaseHTTPRequestHandler):
+    def _is_allowed_origin(self, origin: str) -> bool:
+        if not origin:
+            return True
+        try:
+            parsed = urlparse(origin)
+            return parsed.scheme in ("http", "https") and parsed.hostname in ("127.0.0.1", "localhost")
+        except Exception:
+            return False
+
+    def _is_allowed_host(self) -> bool:
+        host = (self.headers.get("Host") or "").strip().lower()
+        if not host:
+            return True
+        hostname = host.split(":", 1)[0]
+        return hostname in ("127.0.0.1", "localhost", "[::1]")
+
+    def _check_request_security(self) -> bool:
+        if not self._is_allowed_host():
+            self._send_json(403, {"ok": False, "error": "Forbidden host"})
+            return False
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin and not self._is_allowed_origin(origin):
+            self._send_json(403, {"ok": False, "error": "Forbidden origin"})
+            return False
+        return True
+
     def _cors_headers(self) -> None:
-        origin = self.headers.get("Origin") or ""
-        if origin in ("http://127.0.0.1:8080", "http://localhost:8080"):
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin and self._is_allowed_origin(origin):
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
@@ -1764,10 +2040,19 @@ class BridgeHandler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def do_OPTIONS(self) -> None:
+        if not self._check_request_security():
+            return
         self.send_response(204)
         self._cors_headers()
         self.send_header("Content-Length", "0")
         self.end_headers()
+
+    def _enforce_safety(self, tier: str, action_label: str) -> bool:
+        allowed, reason, safety = check_safety_tier(tier, action_label)
+        if not allowed:
+            self._send_json(409, {"ok": False, "blocked": True, "error": reason, "safety": safety})
+            return False
+        return True
 
     def _check_paused(self, data: dict[str, object], action_name: str, dry_run: bool) -> bool:
         if dry_run:
@@ -1785,21 +2070,36 @@ class BridgeHandler(BaseHTTPRequestHandler):
         try:
             raw_key = data.get("keys") if "keys" in data else data.get("key")
             keys = parse_keys(raw_key)
-            hold = clamp_float(data.get("hold"), DEFAULT_HOLD, MIN_HOLD, MAX_HOLD)
+            raw_hold = data.get("hold")
+            if raw_hold is None and data.get("holdMs") is not None:
+                raw_hold = float(data.get("holdMs")) / 1000.0
+            hold = _scale_val(clamp_float(raw_hold, DEFAULT_HOLD, MIN_HOLD, MAX_HOLD), MIN_HOLD, MAX_HOLD)
             count = clamp_int(data.get("count"), 1, 1, MAX_COUNT)
             gap = clamp_float(data.get("gap"), DEFAULT_GAP, 0.02, 2.0)
             delay = clamp_float(data.get("delay"), 0.0, 0.0, MAX_DELAY)
             test_delay = clamp_float(data.get("testDelay"), 0.0, 0.0, MAX_DELAY)
             raw_mode = str(data.get("mode") or "combo").strip().lower()
             mode = "sequence" if raw_mode in ("sequence", "seq") else "combo"
-            spin_duration = clamp_float(
-                data.get("spinDuration"),
-                DEFAULT_SPIN_DURATION,
+            spin_duration = _scale_val(
+                clamp_float(
+                    data.get("spinDuration"),
+                    DEFAULT_SPIN_DURATION,
+                    MIN_SPIN_DURATION,
+                    MAX_SPIN_DURATION,
+                ),
                 MIN_SPIN_DURATION,
                 MAX_SPIN_DURATION,
             )
             spin_speed = clamp_int(
-                data.get("spinSpeed"),
+                round(
+                    clamp_int(
+                        data.get("spinSpeed"),
+                        DEFAULT_SPIN_SPEED,
+                        -MAX_SPIN_SPEED,
+                        MAX_SPIN_SPEED,
+                    )
+                    * get_intensity()
+                ),
                 DEFAULT_SPIN_SPEED,
                 -MAX_SPIN_SPEED,
                 MAX_SPIN_SPEED,
@@ -1811,6 +2111,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
             dry_run = str(data.get("dryRun", "")).lower() in ("1", "true", "yes")
         except (TypeError, ValueError) as exc:
             self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if not self._enforce_safety("injected-input", f"key {'+'.join(keys)}"):
             return
 
         viewer = str(data.get("viewer") or "").strip()
@@ -1828,6 +2131,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
             resp: dict[str, object] = {
                 "ok": True,
                 "dryRun": True,
+                "intensity": get_intensity(),
                 "keys": keys,
                 "mode": mode,
                 "hold": hold,
@@ -1844,13 +2148,18 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
 
         my_gen = get_panic_gen()
-        threading.Thread(
-            target=press_keys,
-            args=(keys, hold, count, gap, effective_delay, mode, spin_duration, spin_speed, note, my_gen),
-            daemon=True,
-        ).start()
+        qid = _queue_add("key", "Helicopter Spin" if has_spin else f"Key {'+'.join(keys)}", viewer, effective_delay)
+
+        def _run_key_queued() -> None:
+            try:
+                press_keys(keys, hold, count, gap, effective_delay, mode, spin_duration, spin_speed, note, my_gen)
+            finally:
+                _queue_remove(qid)
+
+        threading.Thread(target=_run_key_queued, daemon=True).start()
         resp = {
             "ok": True,
+            "intensity": get_intensity(),
             "keys": keys,
             "mode": mode,
             "hold": hold,
@@ -1865,8 +2174,14 @@ class BridgeHandler(BaseHTTPRequestHandler):
     def _handle_flashbang(self, data: dict[str, object]) -> None:
         try:
             color = safe_hex_color(data.get("color"))
-            hold = clamp_float(data.get("hold"), 1.0, 0.1, 10.0)
-            fade = clamp_float(data.get("fade"), 2.5, 0.2, 10.0)
+            raw_hold = data.get("hold")
+            if raw_hold is None and data.get("holdMs") is not None:
+                raw_hold = float(data.get("holdMs")) / 1000.0
+            raw_fade = data.get("fade")
+            if raw_fade is None and data.get("fadeMs") is not None:
+                raw_fade = float(data.get("fadeMs")) / 1000.0
+            hold = _scale_val(clamp_float(raw_hold, 1.0, 0.1, 10.0), 0.1, 10.0)
+            fade = _scale_val(clamp_float(raw_fade, 2.5, 0.2, 10.0), 0.2, 10.0)
             sound_raw = str(data.get("sound", "1")).strip().lower()
             sound = sound_raw not in ("0", "false", "no", "off")
             volume = clamp_float(data.get("volume"), 0.7, 0.0, 1.0)
@@ -1876,6 +2191,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
             dry_run = str(data.get("dryRun", "")).lower() in ("1", "true", "yes")
         except (TypeError, ValueError) as exc:
             self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if not self._enforce_safety("safe-visual", "flashbang"):
             return
 
         if dry_run:
@@ -1888,6 +2206,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 {
                     "ok": True,
                     "dryRun": True,
+                    "intensity": get_intensity(),
                     "screen": screen,
                     "color": color,
                     "hold": hold,
@@ -1923,7 +2242,15 @@ class BridgeHandler(BaseHTTPRequestHandler):
         )
         self._send_json(
             200,
-            {"ok": True, "queued": queued, "screen": screen, "color": color, "hold": hold, "fade": fade},
+            {
+                "ok": True,
+                "intensity": get_intensity(),
+                "queued": queued,
+                "screen": screen,
+                "color": color,
+                "hold": hold,
+                "fade": fade,
+            },
         )
 
     def _handle_kill(self, data: dict[str, object]) -> None:
@@ -1936,6 +2263,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
             dry_run = str(data.get("dryRun", "")).lower() in ("1", "true", "yes")
         except (TypeError, ValueError) as exc:
             self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if not self._enforce_safety("injected-input", f"taskkill {target}"):
             return
 
         viewer = str(data.get("viewer") or "").strip()
@@ -1951,6 +2281,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 {
                     "ok": True,
                     "dryRun": True,
+                    "intensity": get_intensity(),
                     "target": target,
                     "force": force,
                     "delay": effective_delay,
@@ -1962,11 +2293,15 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
 
         my_gen = get_panic_gen()
-        threading.Thread(
-            target=run_taskkill,
-            args=(target, force, effective_delay, note, my_gen),
-            daemon=True,
-        ).start()
+        qid = _queue_add("kill", f"Close {target}", viewer, effective_delay)
+
+        def _run_kill_queued() -> None:
+            try:
+                run_taskkill(target, force, effective_delay, note, my_gen)
+            finally:
+                _queue_remove(qid)
+
+        threading.Thread(target=_run_kill_queued, daemon=True).start()
         self._send_json(
             200,
             {"ok": True, "target": target, "force": force, "delay": effective_delay},
@@ -1981,7 +2316,11 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 mode = "mouse"
             else:
                 mode = "both"
-            duration = clamp_float(data.get("duration"), 3.0, MIN_FREEZE_DURATION, MAX_FREEZE_DURATION)
+            duration = _scale_val(
+                clamp_float(data.get("duration"), 3.0, MIN_FREEZE_DURATION, MAX_FREEZE_DURATION),
+                MIN_FREEZE_DURATION,
+                MAX_FREEZE_DURATION,
+            )
             delay = clamp_float(data.get("delay"), 0.0, 0.0, MAX_DELAY)
             test_delay = clamp_float(data.get("testDelay"), 0.0, 0.0, MAX_DELAY)
             banner_raw = str(data.get("banner", "1")).strip().lower()
@@ -1989,6 +2328,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
             dry_run = str(data.get("dryRun", "")).lower() in ("1", "true", "yes")
         except (TypeError, ValueError) as exc:
             self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if not self._enforce_safety("injected-input", f"freeze {mode}"):
             return
 
         viewer = str(data.get("viewer") or "").strip()
@@ -2006,6 +2348,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 {
                     "ok": True,
                     "dryRun": True,
+                    "intensity": get_intensity(),
                     "mode": mode,
                     "duration": duration,
                     "delay": effective_delay,
@@ -2018,14 +2361,25 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
 
         my_gen = get_panic_gen()
-        threading.Thread(
-            target=start_freeze,
-            args=(mode, duration, banner, effective_delay, note, my_gen),
-            daemon=True,
-        ).start()
+        qid = _queue_add("freeze", f"Freeze {mode} ({duration:.1f}s)", viewer, effective_delay)
+
+        def _run_freeze_queued() -> None:
+            try:
+                start_freeze(mode, duration, banner, effective_delay, note, my_gen)
+            finally:
+                _queue_remove(qid)
+
+        threading.Thread(target=_run_freeze_queued, daemon=True).start()
         self._send_json(
             200,
-            {"ok": True, "mode": mode, "duration": duration, "delay": effective_delay, "banner": banner},
+            {
+                "ok": True,
+                "intensity": get_intensity(),
+                "mode": mode,
+                "duration": duration,
+                "delay": effective_delay,
+                "banner": banner,
+            },
         )
 
     def _handle_chaos(self, data: dict[str, object]) -> None:
@@ -2039,10 +2393,18 @@ class BridgeHandler(BaseHTTPRequestHandler):
             if effect == "volume":
                 duration = clamp_float(data.get("duration"), 0.0, 0.0, MAX_CHAOS_DURATION)
             elif effect == "randomkey":
-                duration = clamp_float(data.get("duration"), 3.0, MIN_CHAOS_DURATION, 15.0)
+                duration = _scale_val(
+                    clamp_float(data.get("duration"), 3.0, MIN_CHAOS_DURATION, 15.0),
+                    MIN_CHAOS_DURATION,
+                    15.0,
+                )
             else:
-                duration = clamp_float(data.get("duration"), default_dur, MIN_CHAOS_DURATION, MAX_CHAOS_DURATION)
-            intensity = clamp_int(data.get("intensity"), 22, 5, 100)
+                duration = _scale_val(
+                    clamp_float(data.get("duration"), default_dur, MIN_CHAOS_DURATION, MAX_CHAOS_DURATION),
+                    MIN_CHAOS_DURATION,
+                    MAX_CHAOS_DURATION,
+                )
+            intensity = clamp_int(round(clamp_int(data.get("intensity"), 22, 5, 100) * get_intensity()), 22, 5, 100)
             raw_screen = str(data.get("screen") or "primary").strip().lower()
             screen = raw_screen if raw_screen in ("all", "primary") or raw_screen.isdigit() else "primary"
             sound_raw = str(data.get("sound", "1")).strip().lower()
@@ -2071,6 +2433,10 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self._send_json(400, {"ok": False, "error": str(exc)})
             return
 
+        tier = "safe-visual" if effect in ("bsod", "glitch") else "injected-input"
+        if not self._enforce_safety(tier, f"chaos {effect}"):
+            return
+
         viewer = str(data.get("viewer") or "").strip()
         is_test = viewer.lower() in TEST_VIEWERS
         effective_delay = test_delay if (is_test and test_delay > 0) else delay
@@ -2082,9 +2448,10 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 {
                     "ok": True,
                     "dryRun": True,
+                    "intensity": get_intensity(),
                     "effect": effect,
                     "duration": duration,
-                    "intensity": intensity,
+                    "chaosIntensity": intensity,
                     "screen": screen,
                     "sound": sound,
                     "banner": banner,
@@ -2113,10 +2480,18 @@ class BridgeHandler(BaseHTTPRequestHandler):
             "keys": key_pool,
             "note": viewer,
         }
-        threading.Thread(target=run_chaos, args=(cfg, effective_delay, my_gen), daemon=True).start()
+        qid = _queue_add("chaos", f"Chaos {effect} ({duration:.1f}s)", viewer, effective_delay)
+
+        def _run_chaos_queued() -> None:
+            try:
+                run_chaos(cfg, effective_delay, my_gen)
+            finally:
+                _queue_remove(qid)
+
+        threading.Thread(target=_run_chaos_queued, daemon=True).start()
         self._send_json(
             200,
-            {"ok": True, "effect": effect, "duration": duration, "delay": effective_delay},
+            {"ok": True, "intensity": get_intensity(), "effect": effect, "duration": duration, "delay": effective_delay},
         )
 
     def _handle_pause(self, data: dict[str, object] | None = None) -> None:
@@ -2129,11 +2504,16 @@ class BridgeHandler(BaseHTTPRequestHandler):
         self._send_json(200, {"ok": True, "paused": paused})
 
     def _status_payload(self) -> dict[str, object]:
+        active_win = get_foreground_window_info()
         return {
             "ok": True,
             "version": BRIDGE_VERSION,
             "isAdmin": is_admin(),
             "paused": is_paused(),
+            "intensity": get_intensity(),
+            "activeWindow": active_win,
+            "safety": get_safety_status(active_win),
+            "queue": get_effect_queue(),
             "sizeofInput": ctypes.sizeof(INPUT),
             "flashbang": True,
             "kill": True,
@@ -2144,9 +2524,36 @@ class BridgeHandler(BaseHTTPRequestHandler):
             "logs": get_logs(),
         }
 
+    def _read_optional_json(self) -> tuple[dict[str, object] | None, bool]:
+        length = int(self.headers.get("Content-Length") or "0")
+        if length == 0:
+            return {}, True
+        if length > 64 * 1024:
+            self._send_json(413, {"ok": False, "error": "Body too large"})
+            return None, False
+        ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        if ctype != "application/json":
+            self._send_json(415, {"ok": False, "error": "Content-Type must be application/json"})
+            return None, False
+        body = self.rfile.read(length).decode("utf-8", errors="replace").strip()
+        if not body:
+            return {}, True
+        try:
+            decoded = json.loads(body)
+        except json.JSONDecodeError:
+            self._send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return None, False
+        if not isinstance(decoded, dict):
+            self._send_json(400, {"ok": False, "error": "JSON body must be an object"})
+            return None, False
+        return decoded, True
+
     def do_GET(self) -> None:
+        if not self._check_request_security():
+            return
         parsed = urlparse(self.path)
         if parsed.path == "/health":
+            active_win = get_foreground_window_info()
             self._send_json(
                 200,
                 {
@@ -2154,6 +2561,10 @@ class BridgeHandler(BaseHTTPRequestHandler):
                     "version": BRIDGE_VERSION,
                     "isAdmin": is_admin(),
                     "paused": is_paused(),
+                    "intensity": get_intensity(),
+                    "activeWindow": active_win,
+                    "safety": get_safety_status(active_win),
+                    "queue": get_effect_queue(),
                     "sizeofInput": ctypes.sizeof(INPUT),
                     "flashbang": True,
                     "kill": True,
@@ -2166,63 +2577,47 @@ class BridgeHandler(BaseHTTPRequestHandler):
         if parsed.path == "/status":
             self._send_json(200, self._status_payload())
             return
+        if parsed.path == "/intensity":
+            self._send_json(200, {"ok": True, "intensity": get_intensity()})
+            return
+        if parsed.path == "/safety":
+            self._send_json(200, {"ok": True, "safety": get_safety_status()})
+            return
+        if parsed.path == "/queue":
+            self._send_json(200, {"ok": True, "queue": get_effect_queue()})
+            return
         if parsed.path == "/monitors":
             self._send_json(200, {"ok": True, "monitors": list_monitors()})
             return
         if parsed.path == "/processes":
             self._send_json(200, {"ok": True, "processes": list_windowed_processes()})
             return
-        if parsed.path == "/unfreeze":
-            clear_freeze("http")
-            self._send_json(200, {"ok": True, "frozen": False})
-            return
-        if parsed.path == "/panic":
-            panic_stop("http")
-            self._send_json(200, {"ok": True, "panic": True})
-            return
-        if parsed.path == "/pause":
+        if parsed.path == "/flashbang":
+            # Keep backward compatibility for existing GET flashbang webhook rules, while blocking browser <img>/cross-site triggers
+            fetch_dest = (self.headers.get("Sec-Fetch-Dest") or "").strip().lower()
+            fetch_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+            if fetch_dest in ("image", "audio", "video", "embed", "object", "script", "style") or fetch_site == "cross-site":
+                self._send_json(403, {"ok": False, "error": "Cross-site or media-tag GET blocked"})
+                return
             qs = parse_qs(parsed.query)
             data: dict[str, object] = {k: v[0] for k, v in qs.items()}
-            self._handle_pause(data if "paused" in data else None)
-            return
-        if parsed.path == "/logs/clear":
-            clear_logs()
-            self._send_json(200, {"ok": True})
-            return
-        if parsed.path == "/key":
-            qs = parse_qs(parsed.query)
-            data = {k: v[0] for k, v in qs.items()}
-            self._handle_key(data)
-            return
-        if parsed.path == "/flashbang":
-            qs = parse_qs(parsed.query)
-            data = {k: v[0] for k, v in qs.items()}
             self._handle_flashbang(data)
             return
-        if parsed.path == "/kill":
-            qs = parse_qs(parsed.query)
-            data = {k: v[0] for k, v in qs.items()}
-            self._handle_kill(data)
-            return
-        if parsed.path == "/freeze":
-            qs = parse_qs(parsed.query)
-            data = {k: v[0] for k, v in qs.items()}
-            self._handle_freeze(data)
-            return
-        if parsed.path == "/chaos":
-            qs = parse_qs(parsed.query)
-            data = {k: v[0] for k, v in qs.items()}
-            self._handle_chaos(data)
+        if parsed.path in ("/key", "/kill", "/freeze", "/chaos", "/panic", "/pause", "/unfreeze", "/logs/clear", "/queue/skip", "/queue/clear"):
+            self._send_json(405, {"ok": False, "error": "Use POST for action endpoints"})
             return
         self._send_json(404, {"ok": False, "error": "Not found"})
 
     def do_POST(self) -> None:
+        if not self._check_request_security():
+            return
         parsed = urlparse(self.path)
         if parsed.path == "/unfreeze":
             clear_freeze("http")
             self._send_json(200, {"ok": True, "frozen": False})
             return
         if parsed.path == "/panic":
+            clear_effect_queue()
             panic_stop("http")
             self._send_json(200, {"ok": True, "panic": True})
             return
@@ -2230,22 +2625,44 @@ class BridgeHandler(BaseHTTPRequestHandler):
             clear_logs()
             self._send_json(200, {"ok": True})
             return
+        if parsed.path == "/queue/skip":
+            skipped = skip_effect_queue()
+            self._send_json(200, {"ok": True, "skipped": skipped, "queue": get_effect_queue()})
+            return
+        if parsed.path == "/queue/clear":
+            cleared = clear_effect_queue()
+            self._send_json(200, {"ok": True, "cleared": cleared, "queue": get_effect_queue()})
+            return
         if parsed.path == "/pause":
-            length = int(self.headers.get("Content-Length") or "0")
-            data: dict[str, object] = {}
-            if 0 < length <= 64 * 1024:
-                body = self.rfile.read(length).decode("utf-8", errors="replace").strip()
-                if body:
-                    try:
-                        decoded = json.loads(body)
-                        if isinstance(decoded, dict):
-                            data = decoded
-                    except json.JSONDecodeError:
-                        pass
+            data, ok = self._read_optional_json()
+            if not ok or data is None:
+                return
             self._handle_pause(data if "paused" in data else None)
+            return
+        if parsed.path == "/intensity":
+            data, ok = self._read_optional_json()
+            if not ok or data is None:
+                return
+            if "intensity" not in data:
+                self._send_json(400, {"ok": False, "error": "Missing intensity"})
+                return
+            val = set_intensity(data.get("intensity"))
+            self._send_json(200, {"ok": True, "intensity": val})
+            return
+        if parsed.path == "/safety":
+            data, ok = self._read_optional_json()
+            if not ok or data is None:
+                return
+            status = update_safety_config(data)
+            self._send_json(200, {"ok": True, "safety": status})
             return
         if parsed.path not in ("/key", "/flashbang", "/kill", "/freeze", "/chaos"):
             self._send_json(404, {"ok": False, "error": "Not found"})
+            return
+
+        ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        if ctype != "application/json":
+            self._send_json(415, {"ok": False, "error": "Content-Type must be application/json"})
             return
 
         length = int(self.headers.get("Content-Length") or "0")
@@ -2288,9 +2705,13 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    server = ThreadingHTTPServer((HOST, PORT), BridgeHandler)
+    parser = argparse.ArgumentParser(description="tiklive local Windows bridge v3.0")
+    parser.add_argument("--port", type=int, default=PORT, help=f"Port to listen on (default {PORT})")
+    args = parser.parse_args()
+    listen_port = args.port
+    server = ThreadingHTTPServer((HOST, listen_port), BridgeHandler)
     admin_tag = "Administrator" if is_admin() else "Standard User"
-    print(f"tiklive key bridge v{BRIDGE_VERSION} listening on http://{HOST}:{PORT} ({admin_tag})", flush=True)
+    print(f"tiklive key bridge v{BRIDGE_VERSION} listening on http://{HOST}:{listen_port} ({admin_tag})", flush=True)
     print(f"INPUT struct size: {ctypes.sizeof(INPUT)} bytes", flush=True)
     for m in list_monitors():
         print(f"  {m['label']} at ({m['x']}, {m['y']})", flush=True)

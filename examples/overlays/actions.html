@@ -3,11 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Actions · tiklive</title>
+    <meta name="color-scheme" content="dark light" />
+    <title>Actions · TikLive Broadcast Studio</title>
     <script>
       try {
         var t = localStorage.getItem("tiklive.theme");
-        document.documentElement.dataset.theme = t === "light" || t === "dark" ? t : "system";
+        var l = localStorage.getItem("tiklive.look");
+        var d = localStorage.getItem("tiklive.density");
+        document.documentElement.dataset.theme = t === "light" || t === "dark" || t === "system" ? t : "dark";
+        document.documentElement.dataset.look = l === "broadcast" || l === "synth" || l === "instrument" ? l : "synth";
+        if (d === "compact") document.documentElement.dataset.density = "compact";
       } catch {}
     </script>
     <link rel="icon" href="data:," />
@@ -78,6 +83,9 @@
       }
       .rule-open {
         display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
         flex: 1 1 auto;
         min-width: 0;
         margin: 0;
@@ -87,6 +95,32 @@
         background: none;
         color: inherit;
         text-align: left;
+      }
+      .rule-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        flex: none;
+        border-radius: var(--radius-sm);
+        background: var(--surface-raised);
+        border: 1px solid var(--line);
+        color: var(--accent);
+      }
+      .rule-text-col {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .rule-title-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
       }
       .rule-open .row-title,
       .rule-open .row-desc {
@@ -104,7 +138,7 @@
         opacity: 0.55;
       }
       .rule .row-control {
-        gap: 10px;
+        gap: 8px;
       }
       .more {
         width: 30px;
@@ -122,17 +156,118 @@
         display: flex;
       }
       .menu {
-        position: absolute;
-        top: calc(100% + 6px);
-        right: 0;
-        z-index: 20;
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        z-index: 9000;
         display: grid;
         min-width: 168px;
         padding: 4px;
-        background: var(--surface);
+        background: var(--glass-bg);
+        color: var(--text);
         border: 1px solid var(--line-strong);
         border-radius: var(--radius-sm);
-        box-shadow: var(--shadow);
+        box-shadow: var(--shadow), var(--bevel);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        overflow: visible;
+      }
+      .menu[popover]:not(:popover-open) {
+        display: none;
+      }
+      .quick-delete {
+        color: var(--muted);
+      }
+      .quick-delete:hover {
+        color: var(--danger) !important;
+        background: color-mix(in srgb, var(--danger) 14%, transparent) !important;
+      }
+
+      /* Safety Profile Strip + 2-Click Gift-to-Action Mapper */
+      .mode-strip-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 14px;
+        margin-bottom: 14px;
+        border-radius: var(--radius);
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+      }
+      .mode-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .mode-strip button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 29px;
+        padding: 0 11px;
+        border-radius: 6px;
+        border: 1px solid var(--line-strong);
+        background: var(--field);
+        color: var(--muted);
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+      .mode-strip button[aria-pressed="true"] {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        color: var(--text);
+        box-shadow: var(--glow-cyan);
+      }
+      .mapper-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .effect-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .gift-card,
+      .effect-tile {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 9px 10px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--line-strong);
+        background: var(--field);
+        text-align: left;
+        transition:
+          border-color 130ms var(--ease),
+          background-color 130ms var(--ease);
+      }
+      .gift-card:hover,
+      .effect-tile:hover {
+        border-color: var(--accent);
+        background: var(--surface-raised);
+      }
+      .gift-card[aria-pressed="true"],
+      .effect-tile[aria-pressed="true"] {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        box-shadow: var(--glow-cyan);
+      }
+      .gift-card-name,
+      .effect-tile-name {
+        font-weight: 700;
+        font-size: 12.5px;
+      }
+      .gift-card-coins,
+      .effect-tile-desc {
+        font-size: 11.5px;
+        color: var(--muted);
       }
       .menu button {
         display: flex;
@@ -1048,10 +1183,10 @@
         }
       }
 
-      /* High-visibility notification stack (renders above modal dialogs too) */
+      /* High-visibility notification stack (bottom-right, never covers header controls) */
       .notif-stack {
         position: fixed;
-        inset: 18px 18px auto auto;
+        inset: auto 20px 20px auto;
         z-index: 9999;
         display: grid;
         gap: 10px;
@@ -1181,6 +1316,33 @@
                 <button type="button" class="btn btn-panic-sm" id="ab-panic" disabled>PANIC STOP</button>
               </div>
             </div>
+
+            <!-- Safety Mode & Auto-Detect Strip -->
+            <div class="mode-strip-bar">
+              <div class="mode-strip" id="mode-strip" role="group" aria-label="Safety Profile"></div>
+              <span class="badge" id="ab-game-detect">Auto-Detect: On</span>
+            </div>
+
+            <!-- 2-Click Gift-to-Action Mapper -->
+            <section class="section rack-card" id="mapper" aria-labelledby="sec-mapper">
+              <div class="rack-head">
+                <h2 class="rack-title" id="sec-mapper">2-Click Gift-to-Action Mapper</h2>
+                <div class="rack-meta">
+                  <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px">
+                    <button type="button" role="switch" class="switch" id="mapper-per-gift" aria-checked="true" aria-label="Repeat for each gift in combo"></button>
+                    <span>Repeat per combo gift</span>
+                  </label>
+                </div>
+              </div>
+              <div class="rack-body">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap">
+                  <span class="hint" id="mapper-status-text">1. Pick a TikTok gift → 2. Click any effect tile to bind instantly.</span>
+                  <input type="search" id="mapper-gift-search" class="input" style="width: 220px; height: 28px; font-size: 12.5px" placeholder="Filter gifts (Rose, Doughnut…)" />
+                </div>
+                <div class="mapper-grid" id="mapper-gift-grid"></div>
+                <div class="effect-grid" id="mapper-effect-grid" style="margin-top: 12px"></div>
+              </div>
+            </section>
 
             <section class="section" aria-labelledby="sec-actions">
               <h2 class="section-title" id="sec-actions">Actions</h2>
@@ -1380,6 +1542,7 @@
         api,
         el,
         getUsername,
+        icon,
         img,
         mountShell,
         onUsernameChange,
@@ -1388,6 +1551,16 @@
         token,
         withToken,
       } from "/app/shell.js";
+      import {
+        STUDIO_KEYS,
+        GAME_PROFILES,
+        DEFAULT_GAME_WATCH_RULES,
+        readStudioStorage,
+        writeStudioStorage,
+        classifyRule,
+        applyProfileToRules,
+        isTierAllowedInProfile,
+      } from "/app/studio-logic.js";
 
       // ---- high-visibility notifications ----
 
@@ -2456,6 +2629,23 @@
       }
 
       async function testRule(rule) {
+        const tier = classifyRule(rule);
+        if (tier !== "chill" && !abWasOnline) {
+          toast("PC Bridge is offline — run Start-TikLive.bat to test PC actions.", { error: true });
+          return;
+        }
+        if (tier === "injected-input" && activeProfileId === "safe-anticheat") {
+          toast("Blocked by Safe Anti-Cheat — switch to Full Chaos to test keyboard, mouse, freeze, or kill actions.", {
+            error: true,
+          });
+          return;
+        }
+        if (tier !== "chill" && activeProfileId === "chill") {
+          toast("Blocked by Chill Stream mode — switch to Safe Anti-Cheat or Full Chaos first.", {
+            error: true,
+          });
+          return;
+        }
         try {
           await api(`/api/rules/${encodeURIComponent(rule.id)}/test`, {
             method: "POST",
@@ -2602,22 +2792,57 @@
         if (!openMenu) return;
         const { trigger, menu } = openMenu;
         openMenu = null;
+        if (typeof menu.hidePopover === "function") {
+          try {
+            if (menu.matches(":popover-open")) menu.hidePopover();
+          } catch {}
+        }
         menu.hidden = true;
         trigger.setAttribute("aria-expanded", "false");
         if (restoreFocus) trigger.focus();
       }
 
+      function positionOpenMenu() {
+        if (!openMenu) return;
+        const { trigger, menu } = openMenu;
+        const tr = trigger.getBoundingClientRect();
+        const mr = menu.getBoundingClientRect();
+        const gap = 6;
+        const margin = 10;
+        const fitsBelow = tr.bottom + gap + mr.height <= window.innerHeight - margin;
+        const top = fitsBelow ? tr.bottom + gap : Math.max(margin, tr.top - gap - mr.height);
+        const left = Math.min(window.innerWidth - mr.width - margin, Math.max(margin, tr.right - mr.width));
+        menu.style.top = `${Math.round(top)}px`;
+        menu.style.left = `${Math.round(left)}px`;
+      }
+
       function openMenuFor(trigger, menu) {
         closeMenu();
         menu.hidden = false;
+        if (typeof menu.showPopover === "function") {
+          try {
+            menu.showPopover();
+          } catch {}
+        }
         trigger.setAttribute("aria-expanded", "true");
         openMenu = { trigger, menu };
-        menu.querySelector('[role="menuitem"]')?.focus();
+        positionOpenMenu();
+        menu.querySelector('[role="menuitem"]')?.focus({ preventScroll: true });
       }
 
       document.addEventListener("pointerdown", (event) => {
-        if (openMenu && !openMenu.trigger.parentElement.contains(event.target)) closeMenu();
+        if (openMenu && !openMenu.trigger.contains(event.target) && !openMenu.menu.contains(event.target)) {
+          closeMenu();
+        }
       });
+      window.addEventListener("resize", () => positionOpenMenu());
+      window.addEventListener(
+        "scroll",
+        (event) => {
+          if (openMenu && !openMenu.menu.contains(event.target)) positionOpenMenu();
+        },
+        true,
+      );
 
       function menuItem(label, onSelect, danger = false) {
         const button = el(
@@ -2646,7 +2871,7 @@
         );
         const menu = el(
           "div",
-          { class: "menu", role: "menu", "aria-label": `Actions for ${rule.name}`, hidden: true },
+          { class: "menu", role: "menu", popover: "manual", "aria-label": `Actions for ${rule.name}`, hidden: true },
           menuItem("Test", () => testRule(rule)),
           menuItem("Edit", () => openEditor(rule)),
           menuItem("Duplicate", () => duplicateRule(rule)),
@@ -2704,6 +2929,7 @@
       }
 
       function ruleRow(rule) {
+        const tier = classifyRule(rule);
         const toggle = el("button", {
           type: "button",
           role: "switch",
@@ -2720,9 +2946,21 @@
             title: `Test ${rule.name}`,
             "aria-label": `Test ${rule.name}`,
           },
-          "▶",
+          icon("play", 13),
         );
         testBtn.onclick = () => testRule(rule);
+        const delBtn = el(
+          "button",
+          {
+            type: "button",
+            class: "btn btn-ghost btn-small quick-delete",
+            title: `Delete ${rule.name}`,
+            "aria-label": `Delete ${rule.name}`,
+          },
+          icon("trash", 13),
+        );
+        delBtn.onclick = () => deleteRule(rule);
+
         const seen = new Set();
         const pills = [];
         for (const s of rule.steps ?? []) {
@@ -2733,18 +2971,30 @@
           pills.push(el("span", { class: `cat-pill ${cls}` }, lbl));
           if (pills.length >= 3) break;
         }
+        const tierLabel = tier === "safe-visual" ? "SAFE VISUAL" : tier === "injected-input" ? "INPUT HOOK" : "CHILL";
+        const cleanSummary = summarize(rule).replace(/https?:\/\/127\.0\.0\.1:8787[^\s]*/gi, "PC Bridge action");
         const open = el(
           "button",
           { type: "button", class: "row-text rule-open", title: "Edit" },
-          el("span", { class: "row-title" }, rule.name),
-          el("span", { class: "rule-desc-wrap" }, el("span", { class: "row-desc" }, summarize(rule)), ...pills),
+          el("span", { class: "rule-icon", "aria-hidden": "true" }, icon(tier === "safe-visual" ? "flashbang" : tier === "injected-input" ? "zap" : "sparkles", 15)),
+          el(
+            "span",
+            { class: "rule-text-col" },
+            el(
+              "span",
+              { class: "rule-title-row" },
+              el("span", { class: "row-title" }, rule.name),
+              el("span", { class: `tier-tag ${tier}` }, tierLabel),
+            ),
+            el("span", { class: "rule-desc-wrap" }, el("span", { class: "row-desc" }, cleanSummary), ...pills),
+          ),
         );
         open.onclick = () => openEditor(rule);
         return el(
           "li",
-          { class: rule.enabled ? "row rule" : "row rule off" },
+          { class: rule.enabled ? "row rule" : "row rule off", "data-rule-id": rule.id },
           open,
-          el("div", { class: "row-control" }, testBtn, toggle, moreMenu(rule)),
+          el("div", { class: "row-control" }, testBtn, delBtn, toggle, moreMenu(rule)),
         );
       }
 
@@ -5925,14 +6175,210 @@
         renderRules();
       };
 
-      // Live bridge status + Panic Stop bar on Actions page.
+      // ---- Safety Profile Strip, Auto-Detect & 2-Click Gift-to-Action Mapper ----
+      let activeProfileId = readStudioStorage(STUDIO_KEYS.profile, "full-chaos") || "full-chaos";
+      if (!GAME_PROFILES[activeProfileId]) activeProfileId = "full-chaos";
+      let autoDetectEnabled = readStudioStorage(STUDIO_KEYS.autoDetect, true) !== false;
+      let gameWatchRules = (() => {
+        const saved = readStudioStorage(STUDIO_KEYS.gameWatchRules, null);
+        return Array.isArray(saved) && saved.length > 0 ? saved : DEFAULT_GAME_WATCH_RULES;
+      })();
+      let abWasOnline = false;
       let abPaused = false;
+
+      function syncSafetyToBridge() {
+        if (!abWasOnline) return;
+        void fetch(`${BRIDGE_BASE}/safety`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            profile: activeProfileId,
+            autoDetect: autoDetectEnabled,
+            watchRules: gameWatchRules.map((r) => ({
+              exe: r.exe,
+              label: r.label,
+              profile: r.profileId || r.profile || "safe-anticheat",
+            })),
+          }),
+        }).catch(() => {});
+      }
+
+      async function switchSafetyProfile(profileId) {
+        activeProfileId = profileId;
+        writeStudioStorage(STUDIO_KEYS.profile, profileId);
+        syncSafetyToBridge();
+        renderModeStrip();
+        if (loaded && ruleSet.rules.length > 0) {
+          const applied = applyProfileToRules(ruleSet.rules, profileId);
+          await run(() => commit(() => applied.rules));
+          toast(`${GAME_PROFILES[profileId].label}: ${applied.enabledCount} armed · ${applied.disabledCount} disarmed`);
+        } else {
+          toast(`Safety Mode: ${GAME_PROFILES[profileId].label}`);
+        }
+      }
+
+      function renderModeStrip() {
+        $("mode-strip").replaceChildren(
+          ...Object.values(GAME_PROFILES).map((p) => {
+            const b = el(
+              "button",
+              { type: "button", "aria-pressed": String(activeProfileId === p.id) },
+              icon(p.icon, 13),
+              el("span", {}, p.label),
+            );
+            b.onclick = () => void switchSafetyProfile(p.id);
+            return b;
+          }),
+        );
+        $("ab-game-detect").textContent = autoDetectEnabled ? "Auto-Detect: On" : "Auto-Detect: Off";
+      }
+      renderModeStrip();
+
+      // 2-Click Gift-to-Action Mapper
+      const MAPPER_GIFTS = [
+        { giftId: 5655, giftName: "Rose", diamondCount: 1 },
+        { giftId: 7934, giftName: "Heart Me", diamondCount: 1 },
+        { giftId: 6064, giftName: "GG", diamondCount: 1 },
+        { giftId: 5487, giftName: "Finger Heart", diamondCount: 5 },
+        { giftId: 5827, giftName: "Ice Cream Cone", diamondCount: 1 },
+        { giftId: 5879, giftName: "Doughnut", diamondCount: 30 },
+        { giftId: 5658, giftName: "Perfume", diamondCount: 20 },
+        { giftId: 8913, giftName: "Rosa", diamondCount: 10 },
+        { giftId: 5760, giftName: "Galaxy", diamondCount: 1000 },
+        { giftId: 6369, giftName: "Lion", diamondCount: 29999 },
+      ];
+
+      const MAPPER_EFFECTS = [
+        { id: "flashbang", name: "PC Flashbang", desc: "Blinding screen flash", tier: "safe-visual", buildStep: (screen) => ({ kind: "webhook", method: "POST", url: "http://127.0.0.1:8787/flashbang", body: JSON.stringify({ screen, color: "#ffffff", hold: 0.9, fade: 2.2, sound: true, volume: 0.7, text: "FLASHBANGED by {nickname}!" }) }) },
+        { id: "bsod", name: "Fake BSOD", desc: "Windows crash prank (4s)", tier: "safe-visual", buildStep: (screen) => ({ kind: "webhook", method: "POST", url: "http://127.0.0.1:8787/chaos", body: JSON.stringify({ effect: "bsod", screen, duration: 4, sound: true, viewer: "{nickname}" }) }) },
+        { id: "glitch", name: "Screen Glitch", desc: "Scanline overlay (3s)", tier: "safe-visual", buildStep: (screen) => ({ kind: "webhook", method: "POST", url: "http://127.0.0.1:8787/chaos", body: JSON.stringify({ effect: "glitch", screen, duration: 3, sound: true, viewer: "{nickname}" }) }) },
+        { id: "spin", name: "Helicopter Spin", desc: "Rapid 360 camera spin", tier: "injected-input", buildStep: () => ({ kind: "webhook", method: "POST", url: "http://127.0.0.1:8787/key", body: JSON.stringify({ keys: ["spin"], spinDuration: 2.5, spinSpeed: 85, viewer: "{nickname}" }) }) },
+        { id: "freeze-mouse", name: "Freeze Mouse", desc: "Lock cursor (3s)", tier: "injected-input", buildStep: () => ({ kind: "webhook", method: "POST", url: "http://127.0.0.1:8787/freeze", body: JSON.stringify({ mode: "mouse", duration: 3, banner: true, viewer: "{nickname}" }) }) },
+        { id: "freeze-kb", name: "Freeze Keyboard", desc: "Lock keyboard (3s)", tier: "injected-input", buildStep: () => ({ kind: "webhook", method: "POST", url: "http://127.0.0.1:8787/freeze", body: JSON.stringify({ mode: "keyboard", duration: 3, banner: true, viewer: "{nickname}" }) }) },
+        { id: "freeze-both", name: "Freeze Both", desc: "Lock mouse + keys (3s)", tier: "injected-input", buildStep: () => ({ kind: "webhook", method: "POST", url: "http://127.0.0.1:8787/freeze", body: JSON.stringify({ mode: "both", duration: 3, banner: true, viewer: "{nickname}" }) }) },
+        { id: "invert", name: "Mouse Invert", desc: "Invert look axes (5s)", tier: "injected-input", buildStep: () => ({ kind: "webhook", method: "POST", url: "http://127.0.0.1:8787/chaos", body: JSON.stringify({ effect: "invert", duration: 5, banner: true, viewer: "{nickname}" }) }) },
+        { id: "drift", name: "Drunk Mouse", desc: "Wobbly aim drift (5s)", tier: "injected-input", buildStep: () => ({ kind: "webhook", method: "POST", url: "http://127.0.0.1:8787/chaos", body: JSON.stringify({ effect: "drift", duration: 5, intensity: 28, banner: true, viewer: "{nickname}" }) }) },
+        { id: "randomkey", name: "Random WASD", desc: "Random movement (3s)", tier: "injected-input", buildStep: () => ({ kind: "webhook", method: "POST", url: "http://127.0.0.1:8787/chaos", body: JSON.stringify({ effect: "randomkey", duration: 3, keys: ["w", "a", "s", "d", "space"], viewer: "{nickname}" }) }) },
+        { id: "mute", name: "Toggle Mute", desc: "Mute/unmute Windows audio", tier: "injected-input", buildStep: () => ({ kind: "webhook", method: "POST", url: "http://127.0.0.1:8787/chaos", body: JSON.stringify({ effect: "volume", volumeAction: "mute", viewer: "{nickname}" }) }) },
+        { id: "jump", name: "Press Space", desc: "Forced jump keystroke", tier: "injected-input", buildStep: () => ({ kind: "webhook", method: "POST", url: "http://127.0.0.1:8787/key", body: JSON.stringify({ keys: ["space"], hold: 0.2, viewer: "{nickname}" }) }) },
+      ];
+
+      let mapperSelectedGift = null;
+      let mapperPerGift = true;
+      let mapperBusy = false;
+
+      $("mapper-per-gift").onclick = () => {
+        mapperPerGift = !mapperPerGift;
+        $("mapper-per-gift").setAttribute("aria-checked", String(mapperPerGift));
+      };
+
+      function renderMapper() {
+        const q = ($("mapper-gift-search").value || "").trim().toLowerCase();
+        const gifts = q ? MAPPER_GIFTS.filter((g) => g.giftName.toLowerCase().includes(q)) : MAPPER_GIFTS;
+        $("mapper-gift-grid").replaceChildren(
+          ...gifts.map((g) => {
+            const btn = el(
+              "button",
+              {
+                type: "button",
+                class: "gift-card",
+                "aria-pressed": String(mapperSelectedGift?.giftId === g.giftId),
+                disabled: mapperBusy,
+              },
+              el("span", { class: "gift-card-name" }, g.giftName),
+              el("span", { class: "gift-card-coins" }, `${g.diamondCount} coin${g.diamondCount === 1 ? "" : "s"}`),
+            );
+            btn.onclick = () => {
+              mapperSelectedGift = mapperSelectedGift?.giftId === g.giftId ? null : g;
+              $("mapper-status-text").textContent = mapperSelectedGift
+                ? `Selected ${mapperSelectedGift.giftName} — now click any effect tile below to save!`
+                : "1. Pick a TikTok gift → 2. Click any effect tile to bind instantly.";
+              renderMapper();
+            };
+            return btn;
+          }),
+        );
+        $("mapper-effect-grid").replaceChildren(
+          ...MAPPER_EFFECTS.map((tile) => {
+            const btn = el(
+              "button",
+              { type: "button", class: "effect-tile", disabled: mapperBusy },
+              el(
+                "span",
+                { style: "display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%" },
+                el("span", { class: "effect-tile-name" }, tile.name),
+                el("span", { class: `tier-tag ${tile.tier}` }, tile.tier === "safe-visual" ? "SAFE" : "HOOK"),
+              ),
+              el("span", { class: "effect-tile-desc" }, tile.desc),
+            );
+            btn.onclick = async () => {
+              if (!mapperSelectedGift) {
+                toast("Pick a TikTok gift first, then click an effect tile.");
+                return;
+              }
+              if (!loaded) return;
+              mapperBusy = true;
+              renderMapper();
+              try {
+                const screen = String(readStudioStorage(STUDIO_KEYS.selectedScreen, "primary") || "primary");
+                const name = clampName(`${mapperSelectedGift.giftName} -> ${tile.name}`);
+                const allowed = isTierAllowedInProfile(tile.tier, activeProfileId);
+                const newRule = {
+                  id: newId(),
+                  name,
+                  enabled: allowed,
+                  trigger: {
+                    type: "gift",
+                    giftId: mapperSelectedGift.giftId,
+                    giftName: mapperSelectedGift.giftName,
+                    ...(mapperPerGift ? { perGift: true } : {}),
+                  },
+                  steps: [tile.buildStep(screen)],
+                };
+                // Upsert deduplication: if same giftId + same rule name exists, update in place instead of duplicating
+                await run(() =>
+                  commit((rules) => {
+                    const idx = rules.findIndex(
+                      (r) =>
+                        r.trigger?.type === "gift" &&
+                        r.trigger?.giftId === mapperSelectedGift.giftId &&
+                        r.name.toLowerCase() === name.toLowerCase(),
+                    );
+                    if (idx >= 0) {
+                      const updated = { ...newRule, id: rules[idx].id };
+                      return rules.map((r, i) => (i === idx ? updated : r));
+                    }
+                    return [...rules, newRule];
+                  }),
+                );
+                toast(
+                  allowed
+                    ? `Bound ${name}!`
+                    : `Saved ${name} (disarmed under ${GAME_PROFILES[activeProfileId].label})`,
+                );
+                mapperSelectedGift = null;
+                $("mapper-status-text").textContent = "1. Pick a TikTok gift → 2. Click any effect tile to bind instantly.";
+              } finally {
+                mapperBusy = false;
+                renderMapper();
+              }
+            };
+            return btn;
+          }),
+        );
+      }
+      $("mapper-gift-search").oninput = () => renderMapper();
+      renderMapper();
+
+      // Live bridge status + Panic Stop bar on Actions page (via server proxy /api/bridge/status).
       async function pollBridgeBar() {
         if (document.hidden) return;
         try {
-          const res = await fetch(`${BRIDGE_BASE}/status`, { cache: "no-store" });
-          if (!res.ok) throw new Error("offline");
-          const data = await res.json();
+          const data = await api("/api/bridge/status");
+          if (!data?.online) throw new Error("offline");
+          const wasOnline = abWasOnline;
+          abWasOnline = true;
+          if (!wasOnline) syncSafetyToBridge();
           if (Array.isArray(data.monitors)) bridgeMonitors = data.monitors;
           abPaused = Boolean(data.paused);
           $("ab-pause").disabled = false;
@@ -5958,6 +6404,7 @@
           ].filter(Boolean);
           $("ab-active").textContent = running.length ? running.join(" · ") : "";
         } catch {
+          abWasOnline = false;
           $("ab-conn").className = "bridge-pill err";
           $("ab-conn-text").textContent = "Bridge Offline";
           $("ab-admin").hidden = true;

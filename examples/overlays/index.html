@@ -3,11 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dashboard · tiklive</title>
+    <meta name="color-scheme" content="dark light" />
+    <title>Dashboard · TikLive Broadcast Studio</title>
     <script>
       try {
         var t = localStorage.getItem("tiklive.theme");
-        document.documentElement.dataset.theme = t === "light" || t === "dark" ? t : "system";
+        var l = localStorage.getItem("tiklive.look");
+        var d = localStorage.getItem("tiklive.density");
+        document.documentElement.dataset.theme = t === "light" || t === "dark" || t === "system" ? t : "dark";
+        document.documentElement.dataset.look = l === "broadcast" || l === "synth" || l === "instrument" ? l : "synth";
+        if (d === "compact") document.documentElement.dataset.density = "compact";
       } catch {}
     </script>
     <link rel="icon" href="data:," />
@@ -816,7 +821,238 @@
         font-size: 13px;
       }
 
+      /* ---------- Studio Command Strip & Broadcast Deck v4 ---------- */
+      .studio-command {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0 20px 10px;
+        padding: 10px 12px;
+        border-radius: var(--radius);
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        box-shadow: var(--bevel);
+      }
+      .cmd-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .cmd-mode-bar {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        padding: 2px;
+        border-radius: var(--radius-sm);
+        background: var(--segmented);
+        border: 1px solid var(--line);
+      }
+      .cmd-mode-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 26px;
+        padding: 0 10px;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--muted);
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .cmd-mode-btn:hover {
+        color: var(--text);
+      }
+      .cmd-mode-btn[aria-pressed="true"] {
+        background: var(--segment-on);
+        border-color: var(--accent);
+        color: var(--text);
+        box-shadow: var(--glow-cyan);
+      }
+      .cmd-mode-btn[aria-pressed="true"] svg {
+        color: var(--accent);
+      }
+      .cmd-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 27px;
+        padding: 0 10px;
+        border-radius: 6px;
+        border: 1px solid var(--line-strong);
+        background: var(--field);
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        font-weight: 600;
+      }
+      .cmd-chip.is-matched {
+        border-color: var(--warning);
+        color: var(--warning);
+      }
+      .cmd-bridge-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 700;
+        padding: 0 6px;
+      }
+      .cmd-panic-btn {
+        border-color: color-mix(in srgb, var(--danger) 55%, var(--line-strong));
+        background: color-mix(in srgb, var(--danger) 15%, var(--surface-raised));
+        color: var(--danger);
+        font-family: var(--font-mono);
+        font-weight: 800;
+        letter-spacing: 0.04em;
+      }
+      .cmd-panic-btn.is-armed {
+        background: var(--danger);
+        border-color: var(--danger);
+        color: #ffffff;
+        box-shadow: var(--glow-rose);
+      }
+      .studio-deck {
+        display: grid;
+        grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+        gap: 12px;
+        margin: 0 20px 12px;
+      }
+      .studio-deck[hidden] {
+        display: none !important;
+      }
+      .deck-rack {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .deck-rack .rack-body {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px 12px 12px;
+      }
+      .meter-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .meter-readout {
+        font-family: var(--font-mono);
+        font-size: 13.5px;
+        font-weight: 700;
+      }
+      .meter-pct {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--accent);
+      }
+      .meter-controls {
+        display: grid;
+        grid-template-columns: minmax(0, 0.85fr) 76px minmax(0, 1.3fr);
+        gap: 8px;
+      }
+      .meter-field {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+      }
+      .meter-field-label {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+      }
+      .meter-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-top: auto;
+        padding-top: 2px;
+      }
+      .meter-phase {
+        padding: 2px 7px;
+        border-radius: 4px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        border: 1px solid var(--line-strong);
+        background: var(--field);
+        color: var(--accent);
+      }
+      .meter-phase[data-state="armed"],
+      .meter-phase[data-state="blasting"] {
+        color: var(--live);
+        border-color: color-mix(in srgb, var(--live) 50%, transparent);
+        background: color-mix(in srgb, var(--live) 14%, transparent);
+      }
+      .deck-panel {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        gap: 8px;
+        min-height: 170px;
+      }
+      .deck-panel-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .pads-offline-hint {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+        background: color-mix(in srgb, var(--warning) 10%, transparent);
+        color: var(--warning);
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+      }
+      .obs-preview-box {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        max-height: 178px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--line-strong);
+        background: #0b0e14;
+        overflow: hidden;
+      }
+      .obs-preview-box iframe {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 1920px;
+        height: 1080px;
+        border: 0;
+        transform-origin: top left;
+        background: transparent;
+        pointer-events: none;
+      }
+
       /* Stacked layout: the goal and gifts go above the chat, and scroll together */
+      @media (max-width: 980px) {
+        .studio-deck {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
       @media (max-width: 820px) {
         .live-body {
           flex-direction: column;
@@ -909,6 +1145,132 @@
             <span id="status-pill"></span>
             <p id="status-line" class="room-status">Starting…</p>
             <dl class="room-stats" id="room-stats" aria-label="Room totals"></dl>
+          </section>
+
+          <!-- Studio Command Strip v4 -->
+          <section class="studio-command" id="studio-command" aria-label="Broadcast Studio Controls">
+            <div class="cmd-row">
+              <div class="cmd-mode-bar" id="mode-bar" role="group" aria-label="Safety Profile"></div>
+              <div class="cmd-chip" id="game-detect-pill">
+                <button type="button" class="btn btn-ghost btn-small" id="auto-detect-btn" style="height: 22px; padding: 0 4px" aria-pressed="true"></button>
+                <span id="game-detect-readout" class="mono muted" hidden><span id="game-detect-exe"></span></span>
+              </div>
+              <button type="button" class="cmd-chip" id="rules-armed-chip" title="Open Actions">
+                <span class="led" data-state="on"></span>
+                <span id="rules-armed-text">0 armed · 0 disarmed</span>
+              </button>
+            </div>
+            <div class="cmd-row">
+              <button type="button" class="btn btn-small" id="intensity-btn">Intensity 100%</button>
+              <span class="cmd-bridge-pill">
+                <span class="led" id="bridge-led" data-state="off"></span>
+                <span id="bridge-label">Bridge Offline</span>
+              </span>
+              <button type="button" class="btn btn-small" id="bridge-guide-btn">Setup</button>
+              <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px">
+                <button type="button" role="switch" class="switch" id="bridge-pause-switch" aria-checked="false" aria-label="Pause PC Bridge" disabled></button>
+                <span id="bridge-pause-text">Pause</span>
+              </label>
+              <button type="button" class="btn btn-small cmd-panic-btn" id="studio-panic-btn" disabled>PANIC STOP</button>
+              <a class="btn btn-primary btn-small" id="mapper-shortcut" href="/actions.html#mapper">2-Click Gift Mapper</a>
+              <button type="button" class="btn btn-small" id="deck-toggle" style="margin-left: auto">Studio Deck</button>
+            </div>
+          </section>
+
+          <!-- Studio Deck: Left = Chaos Meter / Goal Bomb, Right = 3-Tab Broadcast Deck -->
+          <section class="studio-deck" id="studio-deck" aria-label="Studio Deck">
+            <div class="rack-card deck-rack">
+              <div class="rack-head">
+                <h2 class="rack-title"><span id="ic-meter"></span>Chaos Meter</h2>
+                <div class="rack-meta">
+                  <span class="meter-phase" id="meter-state-badge" data-state="filling">FILLING</span>
+                  <span class="badge" id="meter-bombs-badge">BOMBS 0</span>
+                </div>
+              </div>
+              <div class="rack-body">
+                <div class="meter-head">
+                  <span class="meter-readout" id="meter-readout">0 / 20 ROSES</span>
+                  <span class="meter-pct" id="meter-pct">0%</span>
+                </div>
+                <div class="meter-track" id="meter-track" aria-hidden="true"></div>
+                <div class="meter-controls">
+                  <label class="meter-field">
+                    <span class="meter-field-label">Metric</span>
+                    <select class="select" id="meter-metric" style="height: 28px; font-size: 12px"></select>
+                  </label>
+                  <label class="meter-field">
+                    <span class="meter-field-label">Target</span>
+                    <input class="input mono" id="meter-target" type="number" min="1" max="100000" value="20" style="height: 28px; font-size: 12px; text-align: right" />
+                  </label>
+                  <label class="meter-field">
+                    <span class="meter-field-label">Goal Bomb Payload</span>
+                    <select class="select" id="meter-payload" style="height: 28px; font-size: 12px"></select>
+                  </label>
+                </div>
+                <div class="meter-actions">
+                  <button type="button" class="btn btn-primary btn-small" id="meter-hit">+1 Test Hit</button>
+                  <button type="button" class="btn btn-small" id="meter-test-bomb">Test Bomb</button>
+                  <button type="button" class="btn btn-ghost btn-small" id="meter-reset">Reset</button>
+                  <button type="button" class="btn btn-small" id="meter-copy-obs" style="margin-left: auto">Copy OBS URL</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="rack-card deck-rack">
+              <div class="rack-head" style="padding: 4px 8px">
+                <div class="deck-tabs" role="tablist" aria-label="Broadcast Deck" style="width: 100%">
+                  <button type="button" class="deck-tab" role="tab" id="tab-pads" aria-selected="true" aria-controls="panel-pads">Quick-Fire Pads</button>
+                  <button type="button" class="deck-tab" role="tab" id="tab-preview" aria-selected="false" aria-controls="panel-preview">Live OBS Preview</button>
+                  <button type="button" class="deck-tab" role="tab" id="tab-sound" aria-selected="false" aria-controls="panel-sound">Soundboard</button>
+                </div>
+              </div>
+              <div class="rack-body">
+                <!-- Tab 1: Quick-Fire Pads -->
+                <div class="deck-panel" id="panel-pads" role="tabpanel" aria-labelledby="tab-pads">
+                  <div class="deck-panel-bar">
+                    <div style="display: flex; align-items: center; gap: 6px">
+                      <div class="segmented" role="radiogroup" aria-label="Pad delay">
+                        <label><input type="radio" name="studio-pad-delay" value="0" checked /> Instant</label>
+                        <label><input type="radio" name="studio-pad-delay" value="5" /> 5s Delay</label>
+                      </div>
+                      <a class="badge" id="pads-screen-badge" href="/control.html" style="text-decoration: none">Monitor: Primary</a>
+                    </div>
+                    <a class="btn btn-ghost btn-small" id="all-controls-link" href="/control.html">All Controls →</a>
+                  </div>
+                  <div class="pads-offline-hint" id="pads-offline-hint">
+                    Launch Start-TikLive.bat to arm PC pads
+                  </div>
+                  <div class="pad-grid" id="quick-pads"></div>
+                </div>
+
+                <!-- Tab 2: Live OBS Preview -->
+                <div class="deck-panel" id="panel-preview" role="tabpanel" aria-labelledby="tab-preview" hidden>
+                  <div class="deck-panel-bar">
+                    <div class="segmented" role="radiogroup" aria-label="Overlay preview">
+                      <label><input type="radio" name="obs-preview-src" value="meter" checked /> Chaos Meter</label>
+                      <label><input type="radio" name="obs-preview-src" value="wheel" /> Chaos Wheel</label>
+                      <label><input type="radio" name="obs-preview-src" value="hud" /> Chaos HUD</label>
+                    </div>
+                    <div style="display: flex; gap: 6px">
+                      <button type="button" class="btn btn-primary btn-small" id="preview-spin-btn" hidden>Test Spin</button>
+                      <button type="button" class="btn btn-small" id="preview-copy-url">Copy URL</button>
+                    </div>
+                  </div>
+                  <div class="obs-preview-box" id="obs-preview-box">
+                    <iframe id="obs-preview-frame" title="OBS Overlay Preview"></iframe>
+                  </div>
+                </div>
+
+                <!-- Tab 3: Soundboard -->
+                <div class="deck-panel" id="panel-sound" role="tabpanel" aria-labelledby="tab-sound" hidden>
+                  <div class="deck-panel-bar">
+                    <span class="hint">Instant Web Audio stream stingers</span>
+                    <input type="range" id="deck-sound-vol" class="range" style="width: 100px" min="0" max="100" value="65" aria-label="Soundboard volume" />
+                  </div>
+                  <div class="sound-grid" id="deck-sound-grid"></div>
+                </div>
+              </div>
+            </div>
           </section>
 
           <div class="live-body" id="live-body">
@@ -1077,7 +1439,32 @@
         withToken,
         safeUrl,
         debounce,
+        openSetupGuide,
       } from "/app/shell.js";
+      import {
+        STUDIO_KEYS,
+        GAME_PROFILES,
+        DEFAULT_GAME_WATCH_RULES,
+        INTENSITY_PRESETS,
+        METER_METRICS,
+        GOAL_BOMB_PAYLOADS,
+        DEFAULT_METER_CONFIG,
+        SOUNDBOARD_STINGERS,
+        readStudioStorage,
+        writeStudioStorage,
+        applyProfileToRules,
+        detectProfileForExe,
+        createAutoDetectState,
+        recordManualProfileOverride,
+        resolveAutoSwitch,
+        clampIntensity,
+        normalizeMeterConfig,
+        createMeterState,
+        advanceMeter,
+        resetMeter,
+        getGoalBombPayload,
+        playStinger,
+      } from "/app/studio-logic.js";
 
       const $ = (id) => document.getElementById(id);
       const num = (x) => Number(x) || 0;
@@ -1938,6 +2325,9 @@
           giftLog.unshift(event);
           if (giftLog.length > GIFTS_MAX) giftLog.pop();
           renderGifts();
+          if (typeof handleMeterEvent === "function") handleMeterEvent(event);
+        } else if (event.type === "like") {
+          if (typeof handleMeterEvent === "function") handleMeterEvent(event);
         }
         if (!FEED_TYPES.has(event.type)) return;
 
@@ -2143,6 +2533,527 @@
         });
       });
 
+      // ---- Studio Command Strip, Bridge v3, Chaos Meter & 3-Tab Broadcast Deck ----
+
+      const BRIDGE_URL = "http://127.0.0.1:8787";
+      const PREVIEW_OVERLAYS = {
+        meter: {
+          id: "meter",
+          previewPath: "/overlays/chaos-meter.html?demo=1&auto=0&preview=1",
+          livePath: "/overlays/chaos-meter.html",
+        },
+        wheel: {
+          id: "wheel",
+          previewPath: "/overlays/chaos-wheel.html?demo=1&auto=0&preview=1",
+          livePath: "/overlays/chaos-wheel.html",
+        },
+        hud: {
+          id: "hud",
+          previewPath: "/overlays/chaos-hud.html?demo=1&preview=1",
+          livePath: "/overlays/chaos-hud.html",
+        },
+      };
+
+      const QUICK_PADS = [
+        { id: "flashbang", label: "Flashbang", icon: "flashbang", tier: "safe-visual", tierLabel: "SAFE", fire: (d) => bridgePost("/flashbang", { screen: selectedScreen, color: "#ffffff", hold: 0.9, fade: 2.2, sound: true, volume: 0.7, text: "FLASHBANGED!", delay: d }) },
+        { id: "spin", label: "Helicopter Spin", icon: "spin", tier: "injected-input", tierLabel: "HOOK", fire: (d) => bridgePost("/key", { keys: ["spin"], spinDuration: 2.5, spinSpeed: 85, delay: d, viewer: "Studio Deck" }) },
+        { id: "freeze-mouse", label: "Freeze Mouse", icon: "snowflake", tier: "injected-input", tierLabel: "HOOK", fire: (d) => bridgePost("/freeze", { mode: "mouse", duration: 3, banner: true, delay: d, viewer: "Studio Deck" }) },
+        { id: "bsod", label: "Fake BSOD", icon: "monitor", tier: "safe-visual", tierLabel: "SAFE", fire: (d) => bridgePost("/chaos", { effect: "bsod", screen: selectedScreen, duration: 4, sound: true, delay: d, viewer: "Studio Deck" }) },
+        { id: "glitch", label: "Screen Glitch", icon: "glitch", tier: "safe-visual", tierLabel: "SAFE", fire: (d) => bridgePost("/chaos", { effect: "glitch", screen: selectedScreen, duration: 3, sound: true, delay: d, viewer: "Studio Deck" }) },
+        { id: "invert", label: "Mouse Invert", icon: "invert", tier: "injected-input", tierLabel: "HOOK", fire: (d) => bridgePost("/chaos", { effect: "invert", duration: 5, banner: true, delay: d, viewer: "Studio Deck" }) },
+      ];
+
+      let studioRules = { revision: 0, rules: [] };
+      let studioRulesBusy = false;
+      let activeProfileId = readStudioStorage(STUDIO_KEYS.profile, "full-chaos") || "full-chaos";
+      if (!GAME_PROFILES[activeProfileId]) activeProfileId = "full-chaos";
+      let autoDetectEnabled = readStudioStorage(STUDIO_KEYS.autoDetect, true) !== false;
+      let autoDetectState = createAutoDetectState(activeProfileId, autoDetectEnabled);
+      let bridgeOnline = false;
+      let bridgePaused = false;
+      let lastForegroundExe = "";
+      let chaosIntensity = clampIntensity(readStudioStorage(STUDIO_KEYS.intensity, 1.0));
+      let selectedScreen = String(readStudioStorage(STUDIO_KEYS.selectedScreen, "primary") || "primary");
+      let deckCollapsed = Boolean(readStudioStorage(STUDIO_KEYS.deckCollapsed, false));
+      let meterConfig = normalizeMeterConfig({ ...readStudioStorage(STUDIO_KEYS.meterConfig, DEFAULT_METER_CONFIG), screen: selectedScreen });
+      let meterState = createMeterState(meterConfig);
+      let meterCooldownTimer = null;
+      let previewSource = "meter";
+      let previewLoaded = false;
+
+      const meterChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("tiklive-chaos-meter") : null;
+      const wheelChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("tiklive-chaos-wheel") : null;
+      const simChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("tiklive-sim") : null;
+
+      function readGameWatchRules() {
+        const saved = readStudioStorage(STUDIO_KEYS.gameWatchRules, null);
+        return Array.isArray(saved) && saved.length > 0 ? saved : DEFAULT_GAME_WATCH_RULES;
+      }
+
+      async function bridgePost(path, json = {}) {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 3000);
+        try {
+          const res = await fetch(`${BRIDGE_URL}${path}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(json),
+            signal: ctrl.signal,
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          return data;
+        } finally {
+          clearTimeout(t);
+        }
+      }
+
+      function syncSafetyToBridge() {
+        if (!bridgeOnline) return;
+        const watchRules = readGameWatchRules();
+        void bridgePost("/safety", {
+          profile: activeProfileId,
+          autoDetect: Boolean(autoDetectEnabled),
+          watchRules: (Array.isArray(watchRules) ? watchRules : []).map((r) => ({
+            exe: r.exe,
+            label: r.label,
+            profile: r.profileId || r.profile || "safe-anticheat",
+          })),
+        }).catch(() => {});
+      }
+
+      function renderStudioProfiles() {
+        const bar = $("mode-bar");
+        bar.replaceChildren(
+          ...Object.values(GAME_PROFILES).map((p) => {
+            const b = el(
+              "button",
+              { type: "button", class: "cmd-mode-btn", "aria-pressed": String(activeProfileId === p.id), disabled: studioRulesBusy },
+              icon(p.icon, 13),
+              el("span", {}, p.shortLabel),
+            );
+            b.addEventListener("click", () => {
+              autoDetectState = recordManualProfileOverride(autoDetectState, p.id, lastForegroundExe);
+              void switchGameProfile(p.id);
+            });
+            return b;
+          }),
+        );
+        const rules = Array.isArray(studioRules.rules) ? studioRules.rules : [];
+        const armed = rules.filter((r) => r.enabled).length;
+        $("rules-armed-text").textContent = `${armed} armed · ${rules.length - armed} disarmed`;
+      }
+
+      async function loadStudioRules() {
+        try {
+          const data = await api("/api/rules");
+          if (data && Array.isArray(data.rules)) studioRules = data;
+        } catch {}
+        renderStudioProfiles();
+      }
+
+      async function switchGameProfile(profileId, { autoMatchedRule = null } = {}) {
+        if (studioRulesBusy) return;
+        activeProfileId = profileId;
+        autoDetectState = { ...autoDetectState, activeProfile: profileId };
+        writeStudioStorage(STUDIO_KEYS.profile, profileId);
+        syncSafetyToBridge();
+        studioRulesBusy = true;
+        renderStudioProfiles();
+        try {
+          const cur = await api("/api/rules");
+          const rules = Array.isArray(cur?.rules) ? cur.rules : [];
+          if (rules.length > 0) {
+            const applied = applyProfileToRules(rules, profileId);
+            const saved = await api("/api/rules", { method: "PUT", json: { revision: cur.revision, rules: applied.rules } });
+            studioRules = saved;
+            toast(
+              autoMatchedRule
+                ? `Auto-locked ${GAME_PROFILES[profileId].label} for ${autoMatchedRule.label || autoMatchedRule.exe}`
+                : `${GAME_PROFILES[profileId].label}: ${applied.enabledCount} armed · ${applied.disabledCount} disarmed`,
+            );
+          } else {
+            toast(`Safety Mode: ${GAME_PROFILES[profileId].label}`);
+          }
+        } catch (err) {
+          toast(`Profile synced (${err.message})`);
+        } finally {
+          studioRulesBusy = false;
+          renderStudioProfiles();
+        }
+      }
+
+      function renderAutoDetectPill() {
+        const rules = readGameWatchRules();
+        const matched = bridgeOnline && lastForegroundExe ? detectProfileForExe(lastForegroundExe, rules) : null;
+        $("game-detect-pill").classList.toggle("is-matched", Boolean(autoDetectEnabled && matched));
+        $("auto-detect-btn").setAttribute("aria-pressed", String(autoDetectEnabled));
+        $("auto-detect-btn").replaceChildren(icon("cpu", 13), el("span", {}, autoDetectEnabled ? "Auto-Detect: On" : "Auto-Detect: Off"));
+        $("game-detect-readout").hidden = !(bridgeOnline && lastForegroundExe);
+        $("game-detect-exe").textContent = lastForegroundExe || "";
+      }
+
+      function renderIntensityPill() {
+        const pct = Math.round(chaosIntensity * 100);
+        $("intensity-btn").replaceChildren(icon("gauge", 13), el("span", {}, `Intensity ${pct}%`));
+      }
+
+      function renderBridgeStatus() {
+        $("bridge-led").dataset.state = !bridgeOnline ? "off" : bridgePaused ? "warn" : "on";
+        $("bridge-label").textContent = !bridgeOnline ? "Bridge Offline" : bridgePaused ? "Bridge Paused" : "Bridge Connected";
+        $("bridge-guide-btn").hidden = bridgeOnline;
+        $("bridge-pause-switch").disabled = !bridgeOnline;
+        $("bridge-pause-switch").setAttribute("aria-checked", String(bridgeOnline && bridgePaused));
+        $("bridge-pause-text").textContent = bridgeOnline && bridgePaused ? "Paused" : "Pause";
+        $("studio-panic-btn").disabled = !bridgeOnline;
+        $("studio-panic-btn").classList.toggle("is-armed", bridgeOnline);
+        $("pads-offline-hint").hidden = bridgeOnline;
+        for (const padBtn of $("quick-pads").querySelectorAll("button.pad")) {
+          padBtn.disabled = !bridgeOnline;
+        }
+        renderAutoDetectPill();
+      }
+
+      async function pollBridgeStatus() {
+        const wasOnline = bridgeOnline;
+        let data = null;
+        try {
+          data = await api("/api/bridge/status");
+        } catch {
+          bridgeOnline = false;
+          bridgePaused = false;
+          lastForegroundExe = "";
+          renderBridgeStatus();
+          return;
+        }
+        try {
+          bridgeOnline = Boolean(data?.online);
+          bridgePaused = Boolean(data?.online && data?.paused);
+          if (bridgeOnline) {
+            if (!wasOnline) syncSafetyToBridge();
+            lastForegroundExe = String(data?.activeWindow?.exe || "").trim();
+            if (typeof data?.intensity === "number" && Math.abs(data.intensity - chaosIntensity) > 0.01) {
+              chaosIntensity = clampIntensity(data.intensity);
+              writeStudioStorage(STUDIO_KEYS.intensity, chaosIntensity);
+              renderIntensityPill();
+            }
+            if (lastForegroundExe && autoDetectEnabled && !studioRulesBusy) {
+              autoDetectState = { ...autoDetectState, enabled: autoDetectEnabled, activeProfile: activeProfileId };
+              const res = resolveAutoSwitch(autoDetectState, lastForegroundExe, readGameWatchRules());
+              autoDetectState = res.state;
+              if (res.switched && res.matchedRule) {
+                void switchGameProfile(res.matchedRule.profileId, { autoMatchedRule: res.matchedRule });
+              }
+            }
+          } else {
+            lastForegroundExe = "";
+          }
+        } finally {
+          renderBridgeStatus();
+        }
+      }
+
+      // ---- Chaos Meter / Goal Bomb ----
+      $("ic-meter").append(icon("bomb", 14));
+      $("meter-metric").replaceChildren(...METER_METRICS.map((m) => el("option", { value: m.id }, m.label)));
+      $("meter-payload").replaceChildren(...GOAL_BOMB_PAYLOADS.map((p) => el("option", { value: p.id }, p.label)));
+      $("meter-metric").value = meterConfig.metric;
+      $("meter-target").value = String(meterConfig.target);
+      $("meter-payload").value = meterConfig.payloadId;
+      $("meter-track").replaceChildren(...Array.from({ length: 24 }, () => el("span", { class: "meter-seg" })));
+
+      function renderChaosMeter() {
+        const metricDef = METER_METRICS.find((m) => m.id === meterConfig.metric) || METER_METRICS[0];
+        const payloadDef = getGoalBombPayload(meterConfig.payloadId);
+        const pct = Math.min(100, Math.round((meterState.current / Math.max(1, meterState.target)) * 100));
+        $("meter-readout").textContent = `${meterState.current} / ${meterState.target} ${metricDef.unit} · ${payloadDef.label}`;
+        $("meter-pct").textContent = `${pct}%`;
+        $("meter-state-badge").dataset.state = meterState.status;
+        $("meter-state-badge").textContent = meterState.status.toUpperCase();
+        $("meter-bombs-badge").textContent = `BOMBS ${meterState.bombsFired}`;
+        const litCount = Math.round((pct / 100) * 24);
+        const segs = $("meter-track").children;
+        for (let i = 0; i < segs.length; i++) {
+          segs[i].classList.toggle("is-lit", i < litCount && pct < 85);
+          segs[i].classList.toggle("is-hot", i < litCount && pct >= 85);
+        }
+        writeStudioStorage(STUDIO_KEYS.meterState, meterState);
+        meterChannel?.postMessage({ type: "sync", config: meterConfig, state: meterState });
+      }
+
+      async function fireGoalBomb({ manual = false } = {}) {
+        const payload = getGoalBombPayload(meterConfig.payloadId);
+        meterState = {
+          ...meterState,
+          current: meterConfig.target,
+          target: meterConfig.target,
+          status: "blasting",
+          bombsFired: (meterState.bombsFired || 0) + (manual ? 1 : 0),
+        };
+        renderChaosMeter();
+        meterChannel?.postMessage({ type: "blast", config: meterConfig, state: meterState });
+        try {
+          await bridgePost(payload.endpoint, payload.buildBody(selectedScreen));
+          bridgeOnline = true;
+          toast(`GOAL BOMB DETONATED: ${payload.label}!`);
+        } catch (err) {
+          toast(`Goal Bomb hit 100%, but PC Bridge error: ${err.message}`, { error: true });
+        }
+        clearTimeout(meterCooldownTimer);
+        meterCooldownTimer = setTimeout(() => {
+          meterState = resetMeter(meterState, meterConfig, { keepBombs: true });
+          renderChaosMeter();
+        }, 2400);
+      }
+
+      function handleMeterEvent(event) {
+        let delta = 0;
+        const who = event?.user?.nickname || event?.user?.uniqueId || "Chat";
+        if (event.type === "gift") {
+          const isRose = event.giftId === 5655 || /rose/i.test(String(event.giftName || ""));
+          if (meterConfig.metric === "roses" && isRose) delta = Math.max(1, num(event.repeatCount));
+          else if (meterConfig.metric === "coins") delta = Math.max(1, num(event.totalDiamonds) || num(event.diamondCount) * Math.max(1, num(event.repeatCount)));
+          else if (meterConfig.metric === "gifts") delta = Math.max(1, num(event.repeatCount));
+        } else if (event.type === "like" && meterConfig.metric === "likes") {
+          delta = Math.max(1, num(event.count ?? event.likeCount));
+        }
+        if (delta <= 0) return;
+        const res = advanceMeter(meterState, delta, who, meterConfig);
+        meterState = res.state;
+        renderChaosMeter();
+        if (res.triggered) void fireGoalBomb({ manual: false });
+      }
+
+      $("meter-metric").addEventListener("change", () => {
+        meterConfig = normalizeMeterConfig({ ...meterConfig, metric: $("meter-metric").value });
+        writeStudioStorage(STUDIO_KEYS.meterConfig, meterConfig);
+        meterState = resetMeter(meterState, meterConfig, { keepBombs: true });
+        renderChaosMeter();
+      });
+      $("meter-target").addEventListener("change", () => {
+        meterConfig = normalizeMeterConfig({ ...meterConfig, target: $("meter-target").value });
+        $("meter-target").value = String(meterConfig.target);
+        writeStudioStorage(STUDIO_KEYS.meterConfig, meterConfig);
+        meterState = resetMeter(meterState, meterConfig, { keepBombs: true });
+        renderChaosMeter();
+      });
+      $("meter-payload").addEventListener("change", () => {
+        meterConfig = normalizeMeterConfig({ ...meterConfig, payloadId: $("meter-payload").value });
+        writeStudioStorage(STUDIO_KEYS.meterConfig, meterConfig);
+        renderChaosMeter();
+      });
+      $("meter-hit").addEventListener("click", () => {
+        const res = advanceMeter(meterState, 1, "Test Hit", meterConfig);
+        meterState = res.state;
+        renderChaosMeter();
+        if (res.triggered) void fireGoalBomb({ manual: false });
+      });
+      $("meter-test-bomb").addEventListener("click", () => void fireGoalBomb({ manual: true }));
+      $("meter-reset").addEventListener("click", () => {
+        clearTimeout(meterCooldownTimer);
+        meterState = resetMeter(meterState, meterConfig, { keepBombs: true });
+        renderChaosMeter();
+      });
+      $("meter-copy-obs").addEventListener("click", async () => {
+        const u = `${location.origin}/overlays/chaos-meter.html?username=${encodeURIComponent(activeName || getUsername() || "")}&metric=${meterConfig.metric}&target=${meterConfig.target}&payload=${meterConfig.payloadId}`;
+        try {
+          await navigator.clipboard.writeText(u);
+          toast("Copied Chaos Meter OBS URL!");
+        } catch {
+          toast(u);
+        }
+      });
+      renderChaosMeter();
+
+      // ---- Quick-Fire Pads ----
+      $("pads-screen-badge").href = withToken("/control.html");
+      $("pads-screen-badge").textContent = selectedScreen === "all" ? "Monitor: All" : selectedScreen === "primary" ? "Monitor: Primary" : `Monitor: #${selectedScreen}`;
+      $("all-controls-link").href = withToken("/control.html");
+      $("mapper-shortcut").href = withToken("/actions.html#mapper");
+
+      $("quick-pads").replaceChildren(
+        ...QUICK_PADS.map((pad) => {
+          const btn = el(
+            "button",
+            { type: "button", class: "pad", disabled: !bridgeOnline },
+            el(
+              "span",
+              { class: "pad-top" },
+              el("span", { class: "pad-icon" }, icon(pad.icon, 14)),
+              el(
+                "span",
+                { class: "pad-top-right" },
+                el("span", { class: `tier-tag ${pad.tier}` }, pad.tierLabel),
+                el("span", { class: "led", "data-state": pad.tier === "safe-visual" ? "on" : "warn" }),
+              ),
+            ),
+            el("span", { class: "pad-label" }, pad.label),
+          );
+          btn.addEventListener("click", async () => {
+            if (!bridgeOnline) return;
+            const delay = Number(document.querySelector('input[name="studio-pad-delay"]:checked')?.value || 0);
+            btn.classList.add("is-firing");
+            setTimeout(() => btn.classList.remove("is-firing"), 280);
+            try {
+              const res = await pad.fire(delay);
+              toast(res?.paused ? "Bridge is paused." : `Fired ${pad.label}`);
+              void pollBridgeStatus();
+            } catch (err) {
+              toast(`Bridge error: ${err.message}`, { error: true });
+            }
+          });
+          return btn;
+        }),
+      );
+
+      // ---- 3-Tab Studio Deck & Live OBS Preview ----
+      const deckTabs = [
+        [$("tab-pads"), $("panel-pads"), "pads"],
+        [$("tab-preview"), $("panel-preview"), "preview"],
+        [$("tab-sound"), $("panel-sound"), "sound"],
+      ];
+      function fitPreviewIframe() {
+        const box = $("obs-preview-box");
+        const frame = $("obs-preview-frame");
+        if (!box || !frame || box.clientWidth <= 0) return;
+        const scale = box.clientWidth / 1920;
+        frame.style.transform = `scale(${scale})`;
+      }
+      function loadPreviewFrame() {
+        const cfg = PREVIEW_OVERLAYS[previewSource] || PREVIEW_OVERLAYS.meter;
+        const frame = $("obs-preview-frame");
+        if (frame.getAttribute("src") !== cfg.previewPath) {
+          frame.setAttribute("src", cfg.previewPath);
+        }
+        $("preview-spin-btn").hidden = previewSource !== "wheel";
+        previewLoaded = true;
+        requestAnimationFrame(fitPreviewIframe);
+      }
+      for (const [tabBtn, panelEl, tabId] of deckTabs) {
+        tabBtn.addEventListener("click", () => {
+          for (const [b, p] of deckTabs) {
+            const on = b === tabBtn;
+            b.setAttribute("aria-selected", String(on));
+            p.hidden = !on;
+          }
+          if (tabId === "preview") loadPreviewFrame();
+        });
+      }
+      for (const radio of document.querySelectorAll('input[name="obs-preview-src"]')) {
+        radio.addEventListener("change", () => {
+          if (!radio.checked) return;
+          previewSource = radio.value;
+          loadPreviewFrame();
+        });
+      }
+      $("preview-spin-btn").addEventListener("click", () => {
+        wheelChannel?.postMessage({ type: "spin", viewer: "Studio Preview", dryRun: true });
+        toast("Triggered Chaos Wheel test spin!");
+      });
+      $("preview-copy-url").addEventListener("click", async () => {
+        const cfg = PREVIEW_OVERLAYS[previewSource] || PREVIEW_OVERLAYS.meter;
+        const u = `${location.origin}${cfg.livePath}?username=${encodeURIComponent(activeName || getUsername() || "")}`;
+        try {
+          await navigator.clipboard.writeText(u);
+          toast("Copied OBS URL!");
+        } catch {
+          toast(u);
+        }
+      });
+      new ResizeObserver(fitPreviewIframe).observe($("obs-preview-box"));
+
+      // ---- Dashboard Soundboard Tab ----
+      let deckSoundVol = Number(readStudioStorage(STUDIO_KEYS.soundVolume, 0.65));
+      if (!Number.isFinite(deckSoundVol)) deckSoundVol = 0.65;
+      $("deck-sound-vol").value = String(Math.round(deckSoundVol * 100));
+      $("deck-sound-vol").addEventListener("input", (e) => {
+        deckSoundVol = Number(e.target.value) / 100;
+        writeStudioStorage(STUDIO_KEYS.soundVolume, deckSoundVol);
+      });
+      $("deck-sound-grid").replaceChildren(
+        ...SOUNDBOARD_STINGERS.map((s) => {
+          const btn = el(
+            "button",
+            { type: "button", class: "sound-pad" },
+            el("span", { class: "sound-pad-top" }, el("span", {}, s.label), icon(s.icon, 13)),
+            el("span", { class: "sound-pad-desc" }, s.shortDesc),
+          );
+          btn.addEventListener("click", () => {
+            btn.classList.add("is-playing");
+            setTimeout(() => btn.classList.remove("is-playing"), 220);
+            playStinger(s.id, deckSoundVol);
+          });
+          return btn;
+        }),
+      );
+
+      // ---- Command Strip Button Handlers ----
+      $("auto-detect-btn").addEventListener("click", () => {
+        autoDetectEnabled = !autoDetectEnabled;
+        writeStudioStorage(STUDIO_KEYS.autoDetect, autoDetectEnabled);
+        autoDetectState = { ...autoDetectState, enabled: autoDetectEnabled, activeProfile: activeProfileId };
+        renderAutoDetectPill();
+        syncSafetyToBridge();
+        toast(autoDetectEnabled ? "Auto-Game Detection enabled" : "Auto-Game Detection paused");
+      });
+      $("rules-armed-chip").addEventListener("click", () => {
+        location.href = withToken("/actions.html");
+      });
+      $("intensity-btn").addEventListener("click", async () => {
+        let nextIdx = INTENSITY_PRESETS.findIndex((p) => p.value > chaosIntensity + 0.01);
+        if (nextIdx === -1) nextIdx = 0;
+        const nextPreset = INTENSITY_PRESETS[nextIdx];
+        chaosIntensity = clampIntensity(nextPreset.value);
+        writeStudioStorage(STUDIO_KEYS.intensity, chaosIntensity);
+        renderIntensityPill();
+        if (bridgeOnline) {
+          try {
+            await bridgePost("/intensity", { intensity: chaosIntensity });
+          } catch {}
+        }
+        toast(`Chaos intensity: ${nextPreset.label}`);
+      });
+      $("bridge-guide-btn").addEventListener("click", () => openSetupGuide());
+      $("bridge-pause-switch").addEventListener("click", async () => {
+        if (!bridgeOnline) return;
+        try {
+          const res = await bridgePost("/pause", { paused: !bridgePaused });
+          bridgePaused = Boolean(res?.paused);
+          renderBridgeStatus();
+          toast(bridgePaused ? "PC Bridge paused" : "PC Bridge resumed");
+        } catch (err) {
+          toast(`Failed to toggle pause: ${err.message}`, { error: true });
+        }
+      });
+      $("studio-panic-btn").addEventListener("click", async () => {
+        if (!bridgeOnline) return;
+        try {
+          await bridgePost("/panic");
+          toast("PANIC STOP — all active PC effects stopped!");
+          void pollBridgeStatus();
+        } catch (err) {
+          toast(`Panic stop failed: ${err.message}`, { error: true });
+        }
+      });
+      function applyDeckCollapsed() {
+        $("studio-deck").hidden = deckCollapsed;
+        $("deck-toggle").textContent = deckCollapsed ? "Show Studio Deck" : "Hide Studio Deck";
+      }
+      $("deck-toggle").addEventListener("click", () => {
+        deckCollapsed = !deckCollapsed;
+        writeStudioStorage(STUDIO_KEYS.deckCollapsed, deckCollapsed);
+        applyDeckCollapsed();
+      });
+      applyDeckCollapsed();
+
+      // Receive locally simulated events (when offline) so Live Chat & Chaos Meter react immediately
+      window.addEventListener("tiklive:simulated-event", (e) => {
+        if (e.detail) addEvent(e.detail);
+      });
+      simChannel?.addEventListener("message", (e) => {
+        if (e.data) addEvent(e.data);
+      });
+
       // ---- Startup ----
 
       applySide();
@@ -2151,6 +3062,14 @@
       renderSilenced();
       renderGifts();
       renderTop();
+      renderStudioProfiles();
+      renderIntensityPill();
+      renderBridgeStatus();
+      void loadStudioRules();
+      void pollBridgeStatus();
+      setInterval(() => {
+        if (!document.hidden) void pollBridgeStatus();
+      }, 2500);
 
       onUsernameChange((name) => {
         if (name) enterDashboard(name);

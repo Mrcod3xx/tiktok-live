@@ -187,9 +187,12 @@ export const layer: Layer.Layer<RuleEngine, never, RulesStore | HttpClient.HttpC
           ),
         );
         const actions: Array<FiredAction> = [];
+        const isDemoSession = username.toLowerCase() === "demo";
         for (const firing of firings) {
           const action = toAction(firing, now);
-          yield* dispatch(action, firing.eventType, firing.vars);
+          if (!isDemoSession) {
+            yield* dispatch(action, firing.eventType, firing.vars);
+          }
           actions.push(action);
         }
         return actions;

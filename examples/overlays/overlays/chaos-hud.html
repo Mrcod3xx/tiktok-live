@@ -17,6 +17,7 @@
 <html>
   <head>
     <meta charset="utf-8" />
+    <meta name="color-scheme" content="dark" />
     <title>tiklive chaos hud</title>
     <style>
       html,
@@ -428,14 +429,6 @@
         entry.timer = setTimeout(() => removeCard(key), durMs);
       }
 
-      const client = new TikLive({ events: [], actions: true });
-      client.on("action", (action) => {
-        const info = describeAction(action);
-        if (!info) return;
-        const who = action?.user?.nickname || action?.user?.uniqueId || "";
-        pushCard(info, who);
-      });
-
       if (params.get("demo") === "1") {
         const seedDemo = () => {
           pushCard({ cat: "flashbang", badge: "Flashbang", title: "Rose Flashbang", sec: 6 }, "DemoViewer");
@@ -446,6 +439,14 @@
         setInterval(() => {
           if (cards.size === 0) seedDemo();
         }, 1200);
+      } else {
+        const client = new TikLive({ events: [], actions: true });
+        client.on("action", (action) => {
+          const info = describeAction(action);
+          if (!info) return;
+          const who = action?.user?.nickname || action?.user?.uniqueId || "";
+          pushCard(info, who);
+        });
       }
     </script>
   </body>
