@@ -1028,11 +1028,12 @@
       .obs-preview-box {
         position: relative;
         width: 100%;
-        aspect-ratio: 16 / 9;
-        max-height: 178px;
+        height: 184px;
         border-radius: var(--radius-sm);
         border: 1px solid var(--line-strong);
-        background: #0b0e14;
+        background:
+          radial-gradient(circle at 50% 50%, rgba(255, 122, 24, 0.08), transparent 72%),
+          #0a0c10;
         overflow: hidden;
       }
       .obs-preview-box iframe {
@@ -2915,8 +2916,12 @@
       function fitPreviewIframe() {
         const box = $("obs-preview-box");
         const frame = $("obs-preview-frame");
-        if (!box || !frame || box.clientWidth <= 0) return;
-        const scale = box.clientWidth / 1920;
+        if (!box || !frame || box.clientWidth <= 0 || box.clientHeight <= 0) return;
+        const scale = Math.min(box.clientWidth / 1920, box.clientHeight / 1080);
+        const scaledW = 1920 * scale;
+        const scaledH = 1080 * scale;
+        frame.style.left = `${Math.round((box.clientWidth - scaledW) / 2)}px`;
+        frame.style.top = `${Math.round((box.clientHeight - scaledH) / 2)}px`;
         frame.style.transform = `scale(${scale})`;
       }
       function loadPreviewFrame() {

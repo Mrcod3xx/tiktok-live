@@ -209,7 +209,9 @@
       const validPos = new Set(["top-right", "top-left", "bottom-right", "bottom-left"]);
       const pos = validPos.has(params.get("pos")) ? params.get("pos") : "top-right";
       const maxCards = Math.min(8, Math.max(1, Math.floor(Number(params.get("max")) || 4)));
-      const scale = Math.min(2, Math.max(0.5, Number(params.get("scale")) || 1));
+      const isPreview = params.get("preview") === "1";
+      const rawScale = params.has("scale") ? Number(params.get("scale")) : NaN;
+      const scale = Number.isFinite(rawScale) && rawScale > 0 ? Math.min(2, Math.max(0.5, rawScale)) : isPreview ? 1.85 : 1;
       const showAll = params.get("all") !== "0";
 
       const hud = document.getElementById("hud");
